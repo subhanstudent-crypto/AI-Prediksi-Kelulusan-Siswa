@@ -1,0 +1,93 @@
+{
+    "model_name": "RandomForest",
+    "trained_at": "2026-12-03 12:02:48",
+    "n_features": 15,
+    "selected_features": [
+        "age",
+        "Medu",
+        "Fedu",
+        "studytime",
+        "failures",
+        "absences",
+        "health",
+        "famrel",
+        "freetime",
+        "goout",
+        "Walc",
+        "sex",
+        "schoolsup",
+        "activities",
+        "romantic"
+    ],
+    "numeric_features": [
+        "age",
+        "Medu",
+        "Fedu",
+        "studytime",
+        "failures",
+        "absences",
+        "health",
+        "famrel",
+        "freetime",
+        "goout",
+        "Walc"
+    ],
+    "categorical_features": [
+        "sex",
+        "schoolsup",
+        "activities",
+        "romantic"
+    ],
+    "feature_selection_note": "Top 15 fitur terpilih berdasarkan ambang batas Gini Importance >= 3.0% dari 25 fitur awal",
+    "accuracy": 0.6962025316455697,
+    "f1_macro": 0.6220095693779905,
+    "roc_auc": 0.638243831640058,
+    "feature_importance_method": "Tree Feature Importance (Gini)",
+    "cv_results": {
+        "LogisticRegression": {
+            "mean_accuracy": 0.7057539682539682,
+            "std_accuracy": 0.05607607626296742,
+            "mean_f1_macro": 0.6163937552653358,
+            "std_f1_macro": 0.06379865271870308
+        },
+        "RandomForest": {
+            "mean_accuracy": 0.727827380952381,
+            "std_accuracy": 0.03686006531247616,
+            "mean_f1_macro": 0.6510242203848342,
+            "std_f1_macro": 0.033358362422885104
+        },
+        "HistGradientBoosting": {
+            "mean_accuracy": 0.6772321428571428,
+            "std_accuracy": 0.04193143860622727,
+            "mean_f1_macro": 0.597624754435481,
+            "std_f1_macro": 0.05891253894729912
+        }
+    },
+    "classification_report": {
+        "Tidak Lulus": {
+            "precision": 0.5555555555555556,
+            "recall": 0.38461538461538464,
+            "f1-score": 0.45454545454545453,
+            "support": 26.0
+        },
+        "Lulus": {
+            "precision": 0.7377049180327869,
+            "recall": 0.8490566037735849,
+            "f1-score": 0.7894736842105263,
+            "support": 53.0
+        },
+        "accuracy": 0.6962025316455697,
+        "macro avg": {
+            "precision": 0.6466302367941712,
+            "recall": 0.6168359941944848,
+            "f1-score": 0.6220095693779905,
+            "support": 79.0
+        },
+        "weighted avg": {
+            "precision": 0.6777570265845841,
+            "recall": 0.6962025316455697,
+            "f1-score": 0.679244140270123,
+            "support": 79.0
+        }
+    }
+}

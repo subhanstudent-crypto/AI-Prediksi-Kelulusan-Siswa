@@ -1,0 +1,22 @@
+# Virtual environment lokal (jangan pernah di-upload ke GitHub)
+.venv/
+venv/
+env/
+
+# Cache Python & Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# File sistem operasi & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Rahasia lokal Streamlit (jika suatu saat ada)
+.streamlit/secrets.toml
+
+# Output eksperimen data sintetis dari library.ipynb
+experiments/
