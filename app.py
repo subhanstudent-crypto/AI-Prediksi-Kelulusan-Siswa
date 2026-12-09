@@ -115,59 +115,137 @@ PRESET_RISIKO = {
     "G2": 6,
 }
 
+# Ikon SVG vektor tajam (adaptif mengikuti warna tema)
+SVG_ICONS = {
+    "grad": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+    "cpu": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>',
+    "target": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+    "shield": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    "trend": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    "bulb": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>',
+    "table": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>',
+    "chart": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    "grid": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+    "award": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+    "layers": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    "check": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    "alert": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+}
 
-# ==================== STYLING & UI HELPERS ====================
+
+# ==================== STYLING ADAPTIF (LIGHT & DARK MODE) ====================
 def inject_custom_css():
     st.markdown(
         """<style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
+:root {
+    --bg-hero: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+    --bg-card: #ffffff;
+    --bg-card-subtle: #f8fafc;
+    --bg-tab-bar: #f1f5f9;
+    --bg-pill: #ffffff;
+    --bg-prob-track: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --border-color: rgba(15, 23, 42, 0.12);
+    --border-strong: rgba(37, 99, 235, 0.28);
+    --shadow-card: 0 10px 26px -12px rgba(15, 23, 42, 0.14);
+    --accent-blue: #2563eb;
+    --accent-blue-soft: rgba(37, 99, 235, 0.1);
+    --accent-blue-text: #1d4ed8;
+    --accent-green-text: #059669;
+    --accent-red-text: #e11d48;
+    --accent-purple-text: #7c3aed;
+    --accent-amber-text: #d97706;
+    --pass-bg: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, #ffffff 100%);
+    --fail-bg: linear-gradient(135deg, rgba(244, 63, 94, 0.11) 0%, #ffffff 100%);
+    --risk-bg: rgba(244, 63, 94, 0.08);
+    --risk-text: #9f1239;
+    --good-bg: rgba(16, 185, 129, 0.09);
+    --good-text: #065f46;
+    --cm-good-bg: rgba(16, 185, 129, 0.09);
+    --cm-bad-bg: rgba(244, 63, 94, 0.09);
+    --cm-warn-bg: rgba(245, 158, 11, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-hero: linear-gradient(135deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.98) 100%);
+        --bg-card: rgba(22, 32, 50, 0.88);
+        --bg-card-subtle: rgba(15, 23, 42, 0.72);
+        --bg-tab-bar: rgba(15, 23, 42, 0.78);
+        --bg-pill: rgba(15, 23, 42, 0.85);
+        --bg-prob-track: rgba(15, 23, 42, 0.9);
+        --text-primary: #f8fafc;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border-color: rgba(148, 163, 184, 0.18);
+        --border-strong: rgba(56, 189, 248, 0.32);
+        --shadow-card: 0 14px 30px -12px rgba(0, 0, 0, 0.55);
+        --accent-blue: #38bdf8;
+        --accent-blue-soft: rgba(56, 189, 248, 0.14);
+        --accent-blue-text: #7dd3fc;
+        --accent-green-text: #34d399;
+        --accent-red-text: #fb7185;
+        --accent-purple-text: #c4b5fd;
+        --accent-amber-text: #fbbf24;
+        --pass-bg: linear-gradient(135deg, rgba(6, 78, 59, 0.52) 0%, rgba(15, 23, 42, 0.94) 100%);
+        --fail-bg: linear-gradient(135deg, rgba(136, 19, 55, 0.48) 0%, rgba(15, 23, 42, 0.94) 100%);
+        --risk-bg: rgba(244, 63, 94, 0.12);
+        --risk-text: #fecdd3;
+        --good-bg: rgba(16, 185, 129, 0.12);
+        --good-text: #a7f3d0;
+        --cm-good-bg: rgba(16, 185, 129, 0.14);
+        --cm-bad-bg: rgba(244, 63, 94, 0.14);
+        --cm-warn-bg: rgba(245, 158, 11, 0.14);
+    }
+}
+
 html, body, [class*="css"], .stApp {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-/* Latar belakang utama modern dark slate */
-.stApp {
-    background: radial-gradient(circle at 85% 0%, #172554 0%, #0f172a 40%, #090d16 100%);
-    color: #e2e8f0;
-}
-
-header[data-testid="stHeader"] {
-    background: rgba(9, 13, 22, 0.55);
-    backdrop-filter: blur(10px);
-}
-
 .block-container {
-    padding-top: 2rem;
+    padding-top: 1.75rem;
     padding-bottom: 3.5rem;
     max-width: 1180px;
 }
 
-/* Teks & Heading */
-h1, h2, h3, h4, h5, p, label, span {
-    color: #e2e8f0;
-}
-
+/* Section Heading dengan ikon SVG berbingkai */
 .section-title {
-    font-size: 1.08rem;
+    font-size: 1.06rem;
     font-weight: 700;
-    color: #f8fafc;
-    margin: 1.5rem 0 0.85rem 0;
-    padding-bottom: 0.45rem;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    color: var(--text-primary);
+    margin: 1.45rem 0 0.85rem 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-color);
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
+}
+
+.icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent-blue-soft);
+    color: var(--accent-blue-text);
+    flex-shrink: 0;
 }
 
 /* Hero Banner */
 .hero-card {
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: var(--bg-hero);
+    border: 1px solid var(--border-color);
     border-radius: 18px;
-    padding: 1.75rem 2rem;
-    margin-bottom: 1.5rem;
-    box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+    padding: 1.65rem 1.9rem;
+    margin-bottom: 1.35rem;
+    box-shadow: var(--shadow-card);
     position: relative;
     overflow: hidden;
 }
@@ -179,70 +257,75 @@ h1, h2, h3, h4, h5, p, label, span {
     left: 0;
     right: 0;
     height: 3.5px;
-    background: linear-gradient(90deg, #38bdf8 0%, #818cf8 50%, #34d399 100%);
+    background: linear-gradient(90deg, #2563eb 0%, #38bdf8 50%, #10b981 100%);
 }
 
 .hero-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.8rem;
+    gap: 0.45rem;
+    padding: 0.32rem 0.82rem;
     border-radius: 999px;
     font-size: 0.76rem;
     font-weight: 700;
     letter-spacing: 0.02em;
-    background: rgba(56, 189, 248, 0.14);
-    color: #7dd3fc;
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    margin-bottom: 0.85rem;
+    background: var(--accent-blue-soft);
+    color: var(--accent-blue-text);
+    border: 1px solid var(--border-strong);
+    margin-bottom: 0.8rem;
 }
 
 .hero-title {
-    font-size: 1.75rem;
+    font-size: 1.72rem;
     font-weight: 800;
-    color: #f8fafc;
+    color: var(--text-primary);
     letter-spacing: -0.025em;
     line-height: 1.2;
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.4rem;
 }
 
 .hero-sub {
-    font-size: 0.93rem;
-    color: #94a3b8;
+    font-size: 0.92rem;
+    color: var(--text-muted);
     line-height: 1.55;
     max-width: 780px;
 }
 
 /* Navigasi Tabs */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 0.5rem;
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    gap: 0.45rem;
+    background: var(--bg-tab-bar);
+    border: 1px solid var(--border-color);
     border-radius: 14px;
     padding: 0.38rem;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1.2rem;
 }
 
 .stTabs [data-baseweb="tab"] {
     border-radius: 10px;
-    padding: 0.55rem 1.15rem;
+    padding: 0.55rem 1.1rem;
     font-weight: 600;
     font-size: 0.9rem;
-    color: #94a3b8;
+    color: var(--text-muted);
     border: none;
     background: transparent;
     transition: all 0.2s ease;
 }
 
 .stTabs [data-baseweb="tab"]:hover {
-    color: #f8fafc;
-    background: rgba(51, 65, 85, 0.45);
+    color: var(--text-primary);
+    background: var(--accent-blue-soft);
 }
 
 .stTabs [aria-selected="true"] {
     background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%) !important;
     color: #ffffff !important;
-    box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.5);
+    box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.45);
+}
+
+.stTabs [aria-selected="true"] p,
+.stTabs [aria-selected="true"] span {
+    color: #ffffff !important;
 }
 
 .stTabs [data-baseweb="tab-highlight"] {
@@ -251,24 +334,24 @@ h1, h2, h3, h4, h5, p, label, span {
 
 /* Mode Info Banner */
 .mode-banner {
-    background: rgba(30, 41, 59, 0.65);
-    border: 1px solid rgba(56, 189, 248, 0.24);
-    border-left: 4px solid #38bdf8;
+    background: var(--bg-card-subtle);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid var(--accent-blue);
     border-radius: 12px;
     padding: 1rem 1.2rem;
-    margin: 0.75rem 0 1.2rem 0;
+    margin: 0.7rem 0 1.15rem 0;
 }
 
 .mode-banner-title {
     font-size: 0.95rem;
     font-weight: 700;
-    color: #f8fafc;
+    color: var(--text-primary);
     margin-bottom: 0.25rem;
 }
 
 .mode-banner-desc {
     font-size: 0.85rem;
-    color: #cbd5e1;
+    color: var(--text-secondary);
     line-height: 1.5;
 }
 
@@ -276,46 +359,52 @@ h1, h2, h3, h4, h5, p, label, span {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    margin-top: 0.65rem;
+    margin-top: 0.68rem;
 }
 
 .mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
     font-size: 0.76rem;
     font-weight: 600;
-    padding: 0.22rem 0.65rem;
+    padding: 0.26rem 0.7rem;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.75);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    color: #e2e8f0;
+    background: var(--bg-pill);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.mode-pill svg {
+    color: var(--accent-blue-text);
 }
 
 /* KPI Grid & Cards */
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.95rem;
-    margin: 0.9rem 0 1.35rem 0;
+    grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+    gap: 0.9rem;
+    margin: 0.85rem 0 1.3rem 0;
 }
 
 .kpi-card {
-    background: linear-gradient(180deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.9) 100%);
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-left: 4px solid #38bdf8;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--accent-blue);
     border-radius: 14px;
-    padding: 1.1rem 1.25rem;
-    box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.45);
+    padding: 1.05rem 1.2rem;
+    box-shadow: var(--shadow-card);
     transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
 .kpi-card:hover {
     transform: translateY(-2px);
-    border-color: rgba(148, 163, 184, 0.3);
 }
 
-.kpi-card.accent-blue   { border-left-color: #38bdf8; }
+.kpi-card.accent-blue   { border-left-color: #2563eb; }
 .kpi-card.accent-green  { border-left-color: #10b981; }
 .kpi-card.accent-red    { border-left-color: #f43f5e; }
-.kpi-card.accent-purple { border-left-color: #a78bfa; }
+.kpi-card.accent-purple { border-left-color: #8b5cf6; }
 .kpi-card.accent-amber  { border-left-color: #f59e0b; }
 
 .kpi-label {
@@ -323,72 +412,99 @@ h1, h2, h3, h4, h5, p, label, span {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #94a3b8;
+    color: var(--text-muted);
     margin-bottom: 0.35rem;
 }
 
 .kpi-value {
-    font-size: 1.85rem;
+    font-size: 1.8rem;
     font-weight: 800;
     line-height: 1.15;
-    color: #f8fafc;
+    color: var(--text-primary);
     margin-bottom: 0.3rem;
 }
 
-.kpi-card.accent-blue   .kpi-value { color: #38bdf8; }
-.kpi-card.accent-green  .kpi-value { color: #34d399; }
-.kpi-card.accent-red    .kpi-value { color: #fb7185; }
-.kpi-card.accent-purple .kpi-value { color: #c4b5fd; }
-.kpi-card.accent-amber  .kpi-value { color: #fbbf24; }
+.kpi-card.accent-blue   .kpi-value { color: var(--accent-blue-text); }
+.kpi-card.accent-green  .kpi-value { color: var(--accent-green-text); }
+.kpi-card.accent-red    .kpi-value { color: var(--accent-red-text); }
+.kpi-card.accent-purple .kpi-value { color: var(--accent-purple-text); }
+.kpi-card.accent-amber  .kpi-value { color: var(--accent-amber-text); }
 
 .kpi-note {
     font-size: 0.8rem;
-    color: #94a3b8;
+    color: var(--text-muted);
     line-height: 1.35;
 }
 
 /* Result Card Prediksi */
 .result-card {
     border-radius: 16px;
-    padding: 1.5rem 1.65rem;
-    margin: 1.25rem 0 1.35rem 0;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.5);
+    padding: 1.35rem 1.5rem;
+    margin: 0.4rem 0 1rem 0;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-card);
 }
 
 .result-pass {
-    background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.92) 100%);
-    border-color: rgba(16, 185, 129, 0.45);
+    background: var(--pass-bg);
+    border-color: rgba(16, 185, 129, 0.42);
     border-left: 5px solid #10b981;
 }
 
 .result-fail {
-    background: linear-gradient(135deg, rgba(136, 19, 55, 0.52) 0%, rgba(15, 23, 42, 0.92) 100%);
-    border-color: rgba(244, 63, 94, 0.48);
+    background: var(--fail-bg);
+    border-color: rgba(244, 63, 94, 0.45);
     border-left: 5px solid #f43f5e;
 }
 
-.result-title {
-    font-size: 1.35rem;
-    font-weight: 800;
-    color: #f8fafc;
+.result-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     margin-bottom: 0.35rem;
 }
 
+.result-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.result-pass .result-icon {
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--accent-green-text);
+}
+
+.result-fail .result-icon {
+    background: rgba(244, 63, 94, 0.16);
+    color: var(--accent-red-text);
+}
+
+.result-title {
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
 .result-meta {
-    font-size: 0.9rem;
-    color: #cbd5e1;
-    margin-bottom: 1rem;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.95rem;
 }
 
 .prob-bar-wrap {
     width: 100%;
-    height: 13px;
-    background: rgba(15, 23, 42, 0.85);
+    height: 12px;
+    background: var(--bg-prob-track);
     border-radius: 999px;
     overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    margin-bottom: 0.65rem;
+    border: 1px solid var(--border-color);
+    margin-bottom: 0.6rem;
 }
 
 .prob-bar-fill {
@@ -408,42 +524,48 @@ h1, h2, h3, h4, h5, p, label, span {
 .prob-labels {
     display: flex;
     justify-content: space-between;
-    font-size: 0.86rem;
-    font-weight: 600;
-    color: #e2e8f0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
 }
 
 /* Rekomendasi & Faktor */
-.risk-item {
-    background: rgba(244, 63, 94, 0.1);
-    border: 1px solid rgba(244, 63, 94, 0.25);
-    border-left: 4px solid #f43f5e;
+.factor-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
     border-radius: 10px;
-    padding: 0.78rem 1rem;
-    margin-bottom: 0.55rem;
-    font-size: 0.88rem;
-    color: #fecdd3;
+    padding: 0.75rem 0.95rem;
+    margin-bottom: 0.52rem;
+    font-size: 0.87rem;
     line-height: 1.5;
 }
 
+.factor-item svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.risk-item {
+    background: var(--risk-bg);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+    border-left: 4px solid #f43f5e;
+    color: var(--risk-text);
+}
+
 .good-item {
-    background: rgba(16, 185, 129, 0.1);
+    background: var(--good-bg);
     border: 1px solid rgba(16, 185, 129, 0.25);
     border-left: 4px solid #10b981;
-    border-radius: 10px;
-    padding: 0.78rem 1rem;
-    margin-bottom: 0.55rem;
-    font-size: 0.88rem;
-    color: #a7f3d0;
-    line-height: 1.5;
+    color: var(--good-text);
 }
 
 /* Confusion Matrix 2x2 */
 .cm-wrapper {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
-    margin: 0.8rem 0 1.4rem 0;
+    gap: 0.85rem;
+    margin: 0.8rem 0 1.35rem 0;
 }
 
 @media (max-width: 640px) {
@@ -451,29 +573,37 @@ h1, h2, h3, h4, h5, p, label, span {
         grid-template-columns: 1fr;
     }
     .hero-title {
-        font-size: 1.4rem;
+        font-size: 1.38rem;
+    }
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+    .kpi-value {
+        font-size: 1.45rem;
     }
 }
 
 .cm-cell {
     border-radius: 14px;
-    padding: 1.15rem 1.3rem;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    background: rgba(15, 23, 42, 0.85);
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    box-shadow: var(--shadow-card);
 }
 
 .cm-good {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    background: var(--cm-good-bg);
     border-color: rgba(16, 185, 129, 0.35);
 }
 
 .cm-bad {
-    background: linear-gradient(135deg, rgba(244, 63, 94, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    background: var(--cm-bad-bg);
     border-color: rgba(244, 63, 94, 0.35);
 }
 
 .cm-warn {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    background: var(--cm-warn-bg);
     border-color: rgba(245, 158, 11, 0.35);
 }
 
@@ -482,103 +612,56 @@ h1, h2, h3, h4, h5, p, label, span {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #cbd5e1;
+    color: var(--text-secondary);
     margin-bottom: 0.3rem;
 }
 
 .cm-num {
-    font-size: 2rem;
+    font-size: 1.95rem;
     font-weight: 800;
     line-height: 1.1;
-    color: #f8fafc;
+    color: var(--text-primary);
     margin-bottom: 0.35rem;
 }
 
-.cm-good .cm-num { color: #34d399; }
-.cm-bad  .cm-num { color: #fb7185; }
-.cm-warn .cm-num { color: #fbbf24; }
+.cm-good .cm-num { color: var(--accent-green-text); }
+.cm-bad  .cm-num { color: var(--accent-red-text); }
+.cm-warn .cm-num { color: var(--accent-amber-text); }
 
 .cm-desc {
     font-size: 0.81rem;
-    color: #94a3b8;
+    color: var(--text-muted);
     line-height: 1.4;
 }
 
-/* Expander, Tombol, Input, & Tabel */
+/* Tombol & Expander */
 div[data-testid="stExpander"] {
-    background: rgba(15, 23, 42, 0.65);
-    border: 1px solid rgba(148, 163, 184, 0.16);
     border-radius: 14px;
-    margin-bottom: 0.75rem;
-    overflow: hidden;
-}
-
-div[data-testid="stExpander"] summary {
-    font-weight: 600;
-    color: #f1f5f9;
+    margin-bottom: 0.7rem;
 }
 
 .stButton > button {
     border-radius: 11px;
     font-weight: 600;
-    padding: 0.58rem 1rem;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    background: rgba(30, 41, 59, 0.75);
-    color: #f1f5f9;
+    padding: 0.56rem 1rem;
     transition: all 0.18s ease;
-}
-
-.stButton > button:hover {
-    border-color: #38bdf8;
-    background: rgba(56, 189, 248, 0.14);
-    color: #ffffff;
-    transform: translateY(-1px);
 }
 
 .stButton > button[kind="primary"] {
     background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
     border: none;
     color: #ffffff;
-    box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.6);
+    box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.5);
 }
 
 .stButton > button[kind="primary"]:hover {
     background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-    box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.75);
+    box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.65);
 }
 
 .stDownloadButton > button {
     border-radius: 11px;
     font-weight: 600;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    background: rgba(30, 41, 59, 0.75);
-    color: #e2e8f0;
-}
-
-.stDownloadButton > button:hover {
-    border-color: #38bdf8;
-    background: rgba(56, 189, 248, 0.16);
-    color: #ffffff;
-}
-
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div {
-    background-color: rgba(15, 23, 42, 0.85) !important;
-    border-color: rgba(148, 163, 184, 0.22) !important;
-    border-radius: 10px !important;
-}
-
-div[data-testid="stDataFrame"] {
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-div[data-testid="stFileUploader"] {
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px dashed rgba(148, 163, 184, 0.3);
-    border-radius: 14px;
-    padding: 0.65rem;
 }
 </style>""",
         unsafe_allow_html=True,
@@ -586,28 +669,30 @@ div[data-testid="stFileUploader"] {
 
 
 def style_altair_chart(chart: alt.Chart) -> alt.Chart:
+    # Warna netral medium-slate agar kontras dan jelas baik di Light Mode maupun Dark Mode
     return (
         chart.configure(background="transparent")
         .configure_view(strokeWidth=0)
         .configure_axis(
-            labelColor="#cbd5e1",
-            titleColor="#94a3b8",
-            gridColor="rgba(148, 163, 184, 0.14)",
-            domainColor="rgba(148, 163, 184, 0.25)",
-            tickColor="rgba(148, 163, 184, 0.25)",
+            labelColor="#64748b",
+            titleColor="#64748b",
+            gridColor="rgba(148, 163, 184, 0.22)",
+            domainColor="rgba(148, 163, 184, 0.35)",
+            tickColor="rgba(148, 163, 184, 0.35)",
             labelFontSize=12,
             titleFontSize=12,
         )
         .configure_legend(
-            labelColor="#e2e8f0",
-            titleColor="#cbd5e1",
+            labelColor="#64748b",
+            titleColor="#64748b",
         )
     )
 
 
-def render_section_title(icon: str, text: str):
+def render_section_title(icon_key: str, text: str):
+    svg = SVG_ICONS.get(icon_key, "")
     st.markdown(
-        f'<div class="section-title"><span>{icon}</span><span>{text}</span></div>',
+        f'<div class="section-title"><span class="icon-badge">{svg}</span><span>{text}</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -615,7 +700,7 @@ def render_section_title(icon: str, text: str):
 def render_hero():
     html = (
         '<div class="hero-card">'
-        '<div class="hero-badge">🎓 Machine Learning V2 • Dual-Mode &amp; Mobile-Friendly</div>'
+        f'<div class="hero-badge">{SVG_ICONS["grad"]}<span>Machine Learning V2 &bull; Dual-Mode &amp; Adaptive Theme</span></div>'
         '<div class="hero-title">AI Prediksi Kelulusan Siswa</div>'
         '<div class="hero-sub">'
         "Sistem peringatan dini &amp; monitoring kelulusan berbasis UCI Student Performance "
@@ -633,10 +718,10 @@ def render_mode_banner(mode_data: dict):
         f'<div class="mode-banner-title">{mode_data["name"]}</div>'
         f'<div class="mode-banner-desc">{mode_data["description"]}</div>'
         '<div class="mode-pills">'
-        f'<span class="mode-pill">🤖 Model: {mode_data["best_model_name"]}</span>'
-        f'<span class="mode-pill">🎯 Akurasi Uji: {tm["accuracy"]*100:.1f}%</span>'
-        f'<span class="mode-pill">🛡️ Recall Risiko: {tm["recall_tidak_lulus"]*100:.1f}%</span>'
-        f'<span class="mode-pill">📈 ROC-AUC: {tm["roc_auc"]:.3f}</span>'
+        f'<span class="mode-pill">{SVG_ICONS["cpu"]}<span>Model: {mode_data["best_model_name"]}</span></span>'
+        f'<span class="mode-pill">{SVG_ICONS["target"]}<span>Akurasi Uji: {tm["accuracy"]*100:.1f}%</span></span>'
+        f'<span class="mode-pill">{SVG_ICONS["shield"]}<span>Recall Risiko: {tm["recall_tidak_lulus"]*100:.1f}%</span></span>'
+        f'<span class="mode-pill">{SVG_ICONS["trend"]}<span>ROC-AUC: {tm["roc_auc"]:.3f}</span></span>'
         "</div>"
         "</div>"
     )
@@ -662,14 +747,18 @@ def render_kpi_grid(items: list[tuple]):
 def render_result_card(is_pass: bool, risk_level: str, thresh: float, prob_pass: float, prob_fail: float):
     card_cls = "result-pass" if is_pass else "result-fail"
     bar_cls = "pass" if is_pass else "fail"
+    icon_svg = SVG_ICONS["check"] if is_pass else SVG_ICONS["alert"]
     status_text = (
-        "✅ DIPREDIKSI LULUS"
+        "DIPREDIKSI LULUS"
         if is_pass
-        else "⚠️ BERISIKO TIDAK LULUS (PERLU PENDAMPINGAN)"
+        else "BERISIKO TIDAK LULUS (PERLU PENDAMPINGAN)"
     )
     html = (
         f'<div class="result-card {card_cls}">'
+        '<div class="result-header">'
+        f'<span class="result-icon">{icon_svg}</span>'
         f'<div class="result-title">{status_text}</div>'
+        "</div>"
         f'<div class="result-meta">Tingkat Risiko: <strong>{risk_level}</strong> &bull; Ambang Keputusan Model: <strong>{thresh*100:.0f}%</strong></div>'
         '<div class="prob-bar-wrap">'
         f'<div class="prob-bar-fill {bar_cls}" style="width: {prob_pass*100:.1f}%;"></div>'
@@ -776,6 +865,70 @@ def engineer_features(df: pd.DataFrame, include_grades: bool = False) -> pd.Data
     return data
 
 
+def format_analyzed_variables(raw_input: dict, engineered_row: pd.Series, include_grades: bool) -> pd.DataFrame:
+    """Menyusun tabel ringkasan variabel yang dianalisis (fitur input + fitur rekayasa)."""
+    edu_map = {
+        0: "0 (Tidak Sekolah)",
+        1: "1 (SD)",
+        2: "2 (SMP)",
+        3: "3 (SMA)",
+        4: "4 (Perguruan Tinggi)",
+    }
+    study_map = {
+        1: "1 (< 2 jam/minggu)",
+        2: "2 (2–5 jam/minggu)",
+        3: "3 (5–10 jam/minggu)",
+        4: "4 (> 10 jam/minggu)",
+    }
+
+    def pretty_val(key: str, val):
+        if key == "studytime":
+            return study_map.get(int(val), str(val))
+        if key in ("Medu", "Fedu"):
+            return edu_map.get(int(val), str(val))
+        if key == "failures":
+            return f"{val} kali"
+        if key == "absences":
+            return f"{val} hari"
+        if key == "age":
+            return f"{val} tahun"
+        if key == "sex":
+            return "Perempuan (F)" if val == "F" else "Laki-laki (M)"
+        if key in ("schoolsup", "romantic", "activities"):
+            return "Ya" if str(val).lower() == "yes" else "Tidak"
+        if key in ("health", "goout", "Walc", "freetime", "famrel"):
+            return f"{val} / 5"
+        if key in ("G1", "G2"):
+            return f"{val} / 20"
+        return str(val)
+
+    rows = []
+    for k, v in raw_input.items():
+        rows.append(
+            {
+                "Variabel": f"{FEATURE_LABELS.get(k, k)} ({k})",
+                "Nilai Dianalisis": pretty_val(k, v),
+                "Sumber": "Input Utama",
+            }
+        )
+
+    eng_keys = ["parent_edu", "social_index", "absence_per_study", "has_failure"]
+    if include_grades:
+        eng_keys += ["avg_grade", "grade_trend"]
+
+    for ek in eng_keys:
+        if ek in engineered_row:
+            rows.append(
+                {
+                    "Variabel": f"{FEATURE_LABELS.get(ek, ek)} ({ek})",
+                    "Nilai Dianalisis": str(engineered_row[ek]),
+                    "Sumber": "Feature Engineering",
+                }
+            )
+
+    return pd.DataFrame(rows)
+
+
 def init_input_state():
     for k, v in DEFAULT_INPUTS.items():
         if f"in_{k}" not in st.session_state:
@@ -868,9 +1021,14 @@ if bundle is None or bundle == "OUTDATED":
     )
     st.stop()
 
-# Navigasi utama di bagian atas (mudah dijangkau di HP maupun Desktop)
+# Navigasi utama di bagian atas dengan Material Icons modern
 tab_pred, tab_eda, tab_eval, tab_batch = st.tabs(
-    ["🎯 Prediksi", "📊 Analisis", "🧪 Evaluasi", "📂 Batch CSV"]
+    [
+        ":material/analytics: Prediksi",
+        ":material/query_stats: Analisis Data",
+        ":material/model_training: Evaluasi Model",
+        ":material/upload_file: Batch CSV",
+    ]
 )
 
 # ==============================================================================
@@ -881,9 +1039,9 @@ with tab_pred:
         "Pilih Mode Prediksi:",
         options=["early", "midterm"],
         format_func=lambda k: (
-            "🌱 Deteksi Dini (Awal Semester — 15 Fitur)"
+            "Deteksi Dini (Awal Semester — 15 Fitur)"
             if k == "early"
-            else "📈 Monitoring Tengah Semester (+ G1 & G2)"
+            else "Monitoring Tengah Semester (+ G1 & G2)"
         ),
         horizontal=True,
     )
@@ -897,21 +1055,21 @@ with tab_pred:
     c_p1, c_p2, c_p3 = st.columns(3)
     with c_p1:
         st.button(
-            "✅ Profil Aman",
+            ":material/verified_user: Profil Aman",
             on_click=apply_preset,
             args=(PRESET_AMAN,),
             **STRETCH_KW,
         )
     with c_p2:
         st.button(
-            "⚠️ Profil Berisiko",
+            ":material/warning: Profil Berisiko",
             on_click=apply_preset,
             args=(PRESET_RISIKO,),
             **STRETCH_KW,
         )
     with c_p3:
         st.button(
-            "🔄 Reset Standar",
+            ":material/restart_alt: Reset Standar",
             on_click=apply_preset,
             args=(DEFAULT_INPUTS,),
             **STRETCH_KW,
@@ -921,14 +1079,14 @@ with tab_pred:
 
     # Form terstruktur dalam kartu lipat (ringkas di layar HP)
     if include_grades:
-        with st.expander("📝 Nilai Ujian Awal (Khusus Mode Tengah Semester)", expanded=True):
+        with st.expander(":material/grading: Nilai Ujian Awal (Khusus Mode Tengah Semester)", expanded=True):
             g1_col, g2_col = st.columns(2)
             with g1_col:
                 st.slider("Nilai Periode 1 — G1 (0–20)", 0, 20, key="in_G1")
             with g2_col:
                 st.slider("Nilai Periode 2 — G2 (0–20)", 0, 20, key="in_G2")
 
-    with st.expander("📚 Akademik & Kebiasaan Belajar", expanded=True):
+    with st.expander(":material/school: Akademik & Kebiasaan Belajar", expanded=True):
         a1, a2, a3 = st.columns(3)
         with a1:
             st.selectbox(
@@ -957,7 +1115,7 @@ with tab_pred:
                 key="in_schoolsup",
             )
 
-    with st.expander("🕒 Kedisiplinan & Profil Siswa", expanded=False):
+    with st.expander(":material/schedule: Kedisiplinan & Profil Siswa", expanded=False):
         d1, d2 = st.columns(2)
         with d1:
             st.number_input("Jumlah Absensi (0–93 hari)", 0, 93, key="in_absences")
@@ -971,7 +1129,7 @@ with tab_pred:
                 key="in_sex",
             )
 
-    with st.expander("🎮 Gaya Hidup & Aktivitas Sosial", expanded=False):
+    with st.expander(":material/sports_esports: Gaya Hidup & Aktivitas Sosial", expanded=False):
         s1, s2 = st.columns(2)
         with s1:
             st.slider("Frekuensi Nongkrong/Keluar (1–5)", 1, 5, key="in_goout")
@@ -991,7 +1149,7 @@ with tab_pred:
                 key="in_activities",
             )
 
-    with st.expander("🏠 Latar Belakang & Dukungan Keluarga", expanded=False):
+    with st.expander(":material/family_restroom: Latar Belakang & Dukungan Keluarga", expanded=False):
         edu_map = {
             0: "0 (Tidak Sekolah)",
             1: "1 (SD)",
@@ -1018,7 +1176,7 @@ with tab_pred:
             st.slider("Keharmonisan Keluarga (1–5)", 1, 5, key="in_famrel")
 
     predict_clicked = st.button(
-        "🔍 Prediksi Kelulusan Sekarang", type="primary", **STRETCH_KW
+        ":material/psychology: Prediksi Kelulusan Sekarang", type="primary", **STRETCH_KW
     )
 
     if predict_clicked:
@@ -1040,16 +1198,65 @@ with tab_pred:
         else:
             risk_level = "Rendah"
 
-        render_result_card(is_pass, risk_level, thresh, prob_pass, prob_fail)
+        st.markdown("---")
+        with st.container(border=True):
+            render_section_title("chart", "Hasil Prediksi & Ringkasan Variabel Siswa")
 
-        render_section_title("💡", "Analisis Faktor & Rekomendasi Guru")
+            res_col, detail_col = st.columns([1.15, 1.35])
+
+            with res_col:
+                render_result_card(is_pass, risk_level, thresh, prob_pass, prob_fail)
+
+                prob_df = pd.DataFrame(
+                    {
+                        "Status": ["Tidak Lulus", "Lulus"],
+                        "Peluang (%)": [round(prob_fail * 100, 1), round(prob_pass * 100, 1)],
+                    }
+                )
+                prob_chart = style_altair_chart(
+                    alt.Chart(prob_df)
+                    .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=48)
+                    .encode(
+                        x=alt.X("Status:N", title=None, axis=alt.Axis(labelAngle=0)),
+                        y=alt.Y("Peluang (%):Q", scale=alt.Scale(domain=[0, 100]), title="Probabilitas (%)"),
+                        color=alt.Color(
+                            "Status:N",
+                            scale=alt.Scale(
+                                domain=["Tidak Lulus", "Lulus"],
+                                range=["#f43f5e", "#10b981"],
+                            ),
+                            legend=None,
+                        ),
+                        tooltip=["Status:N", "Peluang (%):Q"],
+                    )
+                    .properties(height=210)
+                )
+                st.altair_chart(prob_chart, **STRETCH_KW)
+
+            with detail_col:
+                st.markdown("**Ringkasan Data Variabel yang Dianalisis**")
+                summary_vars_df = format_analyzed_variables(raw_input, X_in.iloc[0], include_grades)
+                st.dataframe(
+                    summary_vars_df,
+                    hide_index=True,
+                    height=395,
+                    **STRETCH_KW,
+                )
+
+        render_section_title("bulb", "Analisis Faktor & Rekomendasi Guru")
         risks, strengths = analyze_student_factors(raw_input, include_grades)
         if risks:
             for item in risks:
-                st.markdown(f'<div class="risk-item">⚠️ {item}</div>', unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="factor-item risk-item">{SVG_ICONS["alert"]}<span>{item}</span></div>',
+                    unsafe_allow_html=True,
+                )
         if strengths:
             for item in strengths:
-                st.markdown(f'<div class="good-item">✅ {item}</div>', unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="factor-item good-item">{SVG_ICONS["check"]}<span>{item}</span></div>',
+                    unsafe_allow_html=True,
+                )
 
         st.caption(
             "Catatan etis: Prediksi AI berfungsi sebagai sistem peringatan dini untuk membantu pendampingan, "
@@ -1073,7 +1280,7 @@ with tab_eda:
             ]
         )
 
-        render_section_title("📈", "Tingkat Kelulusan Berdasarkan Fitur")
+        render_section_title("chart", "Tingkat Kelulusan Berdasarkan Fitur")
         eda_options = [
             "failures",
             "studytime",
@@ -1104,7 +1311,7 @@ with tab_eda:
 
         bar_chart = style_altair_chart(
             alt.Chart(grouped)
-            .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, color="#38bdf8")
+            .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, color="#2563eb")
             .encode(
                 x=alt.X(f"{selected_feat}:N", title=FEATURE_LABELS.get(selected_feat, selected_feat)),
                 y=alt.Y("persen_lulus:Q", title="Tingkat Kelulusan (%)", scale=alt.Scale(domain=[0, 100])),
@@ -1118,7 +1325,7 @@ with tab_eda:
         )
         st.altair_chart(bar_chart, **STRETCH_KW)
 
-        render_section_title("🎯", "Sebaran Nilai Akhir (G3)")
+        render_section_title("target", "Sebaran Nilai Akhir (G3)")
         g3_hist = style_altair_chart(
             alt.Chart(df_dataset)
             .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
@@ -1136,7 +1343,7 @@ with tab_eda:
         )
         st.altair_chart(g3_hist, **STRETCH_KW)
 
-        render_section_title("🔍", "Perbandingan Rata-rata Fitur Numerik (Lulus vs Tidak Lulus)")
+        render_section_title("table", "Perbandingan Rata-rata Fitur Numerik (Lulus vs Tidak Lulus)")
         num_summary = (
             df_dataset.groupby("status_lulus")[
                 ["failures", "absences", "studytime", "goout", "Walc", "G1", "G2", "G3"]
@@ -1152,7 +1359,7 @@ with tab_eda:
 # TAB 3: EVALUASI MODEL (PERSPEKTIF AKADEMIS / DOSEN ML)
 # ==============================================================================
 with tab_eval:
-    render_section_title("⚖️", "Perbandingan Benchmark: Baseline vs Mode 1 vs Mode 2")
+    render_section_title("layers", "Perbandingan Benchmark: Baseline vs Mode 1 vs Mode 2")
     m_early = bundle["modes"]["early"]
     m_mid = bundle["modes"]["midterm"]
     base = m_early["baseline_metrics"]
@@ -1207,10 +1414,10 @@ with tab_eval:
         ]
     )
 
-    render_section_title("🧩", "Confusion Matrix Data Uji (2×2)")
+    render_section_title("grid", "Confusion Matrix Data Uji (2×2)")
     render_confusion_matrix(cm)
 
-    render_section_title("🏆", "Perbandingan 3 Kandidat Model (5-Fold Stratified CV)")
+    render_section_title("award", "Perbandingan 3 Kandidat Model (5-Fold Stratified CV)")
     cv_df = pd.DataFrame(em["cv_results"])
     cv_display = pd.DataFrame(
         {
@@ -1222,13 +1429,13 @@ with tab_eval:
     )
     st.dataframe(cv_display, hide_index=True, **STRETCH_KW)
 
-    render_section_title("🌟", "Top 10 Kontribusi Fitur (Permutation Importance)")
+    render_section_title("chart", "Top 10 Kontribusi Fitur (Permutation Importance)")
     imp_df = pd.DataFrame(em["feature_importance"]).head(10)
     imp_df["label"] = imp_df["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
 
     imp_chart = style_altair_chart(
         alt.Chart(imp_df)
-        .mark_bar(cornerRadiusTopRight=6, cornerRadiusBottomRight=6, color="#38bdf8")
+        .mark_bar(cornerRadiusTopRight=6, cornerRadiusBottomRight=6, color="#2563eb")
         .encode(
             x=alt.X("importance_pct:Q", title="Kontribusi Relatif (%)"),
             y=alt.Y("label:N", sort="-x", title=None),
@@ -1241,7 +1448,7 @@ with tab_eval:
     )
     st.altair_chart(imp_chart, **STRETCH_KW)
 
-    with st.expander("📖 Metodologi Ilmiah V2 (Anti Data Leakage & Imbalance)"):
+    with st.expander(":material/menu_book: Metodologi Ilmiah V2 (Anti Data Leakage & Imbalance)"):
         st.markdown(
             """
 1. **Pemisahan Skenario Anti Data Leakage:** Nilai `G1` dan `G2` dipisahkan dari Mode 1 (*Deteksi Dini*) agar model awal semester benar-benar belajar dari profil & perilaku siswa tanpa mengintip nilai rapor. Mode 2 disediakan terpisah untuk skenario monitoring tengah semester.
@@ -1270,11 +1477,10 @@ with tab_batch:
         "Sistem otomatis mendukung pemisah koma (`,`) maupun titik koma (`;`)."
     )
 
-    # Tombol unduh template CSV siap pakai
     if df_dataset is not None:
         sample_csv = df_dataset[required_cols].head(15).to_csv(index=False).encode("utf-8")
         st.download_button(
-            "⬇️ Unduh Contoh Template CSV (15 Siswa)",
+            ":material/download: Unduh Contoh Template CSV (15 Siswa)",
             data=sample_csv,
             file_name=f"template_batch_{batch_mode}.csv",
             mime="text/csv",
@@ -1332,7 +1538,7 @@ with tab_batch:
 
                 out_csv = result_df.to_csv(index=False).encode("utf-8")
                 st.download_button(
-                    "📥 Unduh Hasil Prediksi (.csv)",
+                    ":material/download: Unduh Hasil Prediksi (.csv)",
                     data=out_csv,
                     file_name=f"hasil_prediksi_{batch_mode}.csv",
                     mime="text/csv",
