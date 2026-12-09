@@ -1,368 +1,443 @@
-import numpy as np
-import pandas as pd
 import json
-import joblib
-import time
 from pathlib import Path
 
-from sklearn.model_selection import train_test_split, cross_validate, StratifiedKFold
+import joblib
+import numpy as np
+import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
-    accuracy_score, classification_report, confusion_matrix,
-    roc_auc_score, f1_score
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
 )
+from sklearn.model_selection import (
+    GridSearchCV,
+    StratifiedKFold,
+    cross_val_predict,
+    train_test_split,
+)
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-
-# Lokasi folder proyek
-BASE_DIR = Path(__file__).resolve().parent
-
-# Lokasi file dataset
-DATA_PATH = BASE_DIR / "dataset" / "student-mat.csv"
-
-# Lokasi penyimpanan model dan laporan
-MODEL_PATH = BASE_DIR / "model_ai.pkl"
-REPORT_DIR = BASE_DIR / "reports"
-
-
-# Membaca dataset siswa
-if not DATA_PATH.exists():
-    raise FileNotFoundError(
-        f"Dataset tidak ditemukan: {DATA_PATH}"
-    )
-
-df = pd.read_csv(DATA_PATH, sep=";")
-
-# Menampilkan informasi dataset
-print("Dataset berhasil dibaca!")
-print("Jumlah baris dan kolom:", df.shape)
-print("\nLima data pertama:")
-print(df.head())
-
-print("\nDaftar kolom:")
-print(df.columns.tolist())
-
-
-# Menentukan target kelulusan
-df["target"] = (df["G3"] >= 10).astype(int)
-
-# Mendefinisikan 15 fitur terpilih hasil Feature Selection (Gini >= 3.0%: 11 numerik + 4 kategorikal)
-# 10 fitur yang dihapus: address, famsize, paid, famsup, Dalc, traveltime, higher, internet, school, Pstatus
-numeric_features = [
-    "age",
-    "Medu",
-    "Fedu",
-    "studytime",
+EARLY_RAW_FEATURES = [
     "failures",
     "absences",
-    "health",
-    "famrel",
-    "freetime",
-    "goout",
-    "Walc"
-]
-
-categorical_features = [
-    "sex",
+    "studytime",
     "schoolsup",
+    "age",
+    "health",
+    "sex",
+    "goout",
+    "Walc",
+    "freetime",
+    "romantic",
     "activities",
-    "romantic"
+    "Medu",
+    "Fedu",
+    "famrel",
 ]
 
-feature_columns = numeric_features + categorical_features
+MIDTERM_RAW_FEATURES = EARLY_RAW_FEATURES + ["G1", "G2"]
 
-X = df[feature_columns]
-y = df["target"]
-
-print("\nJumlah data setiap kategori:")
-print(y.value_counts().rename(index={
-    0: "Tidak Lulus",
-    1: "Lulus"
-}))
-
-print("\nJumlah fitur:", len(feature_columns))
-print("Fitur angka:", numeric_features)
-print("Fitur kategori:", categorical_features)
-print("Data fitur:", X.shape)
-print("Data target:", y.shape)
+CATEGORICAL_FEATURES = ["schoolsup", "sex", "romantic", "activities"]
 
 
-# Membagi data untuk pelatihan dan pengujian
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
-)
-
-print("\nPembagian data berhasil!")
-print("Data pelatihan:", X_train.shape)
-print("Data pengujian:", X_test.shape)
-
-
-# Fungsi pembuat preprocessor agar tiap model memiliki instance preprocessing tersendiri
-def buat_preprocessor():
-    numeric_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler())
-    ])
-
-    categorical_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
-    ])
-
-    return ColumnTransformer(transformers=[
-        ("num", numeric_transformer, numeric_features),
-        ("cat", categorical_transformer, categorical_features)
-    ])
+def find_dataset_path() -> Path:
+    candidates = [
+        Path("dataset/student-mat.csv"),
+        Path("student-mat.csv"),
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    raise FileNotFoundError(
+        "File 'student-mat.csv' tidak ditemukan di folder 'dataset/' maupun folder utama."
+    )
 
 
-print("\nFungsi pipeline pengolahan data siap digunakan!")
+def load_dataset() -> pd.DataFrame:
+    path = find_dataset_path()
+    df = pd.read_csv(path, sep=None, engine="python")
+    df.columns = [c.strip() for c in df.columns]
+    return df
 
-# =========================
-# PERBANDINGAN BEBERAPA MODEL
-# =========================
-def buat_pipeline(classifier):
-    return Pipeline(steps=[
-        ("preprocessor", buat_preprocessor()),
-        ("classifier", classifier)
-    ])
 
-kandidat_model = {
-    "LogisticRegression": buat_pipeline(LogisticRegression(
-        max_iter=1000,
-        random_state=42
-    )),
-    "RandomForest": buat_pipeline(RandomForestClassifier(
-        n_estimators=300,
-        random_state=42
-    )),
-    "HistGradientBoosting": buat_pipeline(HistGradientBoostingClassifier(
-        max_iter=100,
-        learning_rate=0.1,
-        random_state=42
-    ))
-}
+def engineer_features(df: pd.DataFrame, include_grades: bool = False) -> pd.DataFrame:
+    """Membuat fitur turunan berbasis domain pendidikan."""
+    data = df.copy()
+    num_cols = [
+        "failures",
+        "absences",
+        "studytime",
+        "age",
+        "health",
+        "goout",
+        "Walc",
+        "freetime",
+        "Medu",
+        "Fedu",
+        "famrel",
+    ]
+    if include_grades:
+        num_cols = num_cols + ["G1", "G2"]
 
-# Cross-validation 5 fold untuk pembandingan yang adil (mencatat Accuracy & Macro F1)
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-scoring = {
-    "accuracy": "accuracy",
-    "f1_macro": "f1_macro"
-}
+    for col in num_cols:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
 
-print("\n=== PERBANDINGAN MODEL (5-Fold Cross-Validation) ===")
-hasil_cv = {}
-for nama, pipeline in kandidat_model.items():
-    cv_scores = cross_validate(pipeline, X_train, y_train, cv=cv, scoring=scoring)
-    hasil_cv[nama] = {
-        "mean_accuracy": float(cv_scores["test_accuracy"].mean()),
-        "std_accuracy": float(cv_scores["test_accuracy"].std()),
-        "mean_f1_macro": float(cv_scores["test_f1_macro"].mean()),
-        "std_f1_macro": float(cv_scores["test_f1_macro"].std()),
-        "accuracy_scores": cv_scores["test_accuracy"].tolist(),
-        "f1_macro_scores": cv_scores["test_f1_macro"].tolist()
+    for col in CATEGORICAL_FEATURES:
+        if col in data.columns:
+            data[col] = data[col].astype(str).str.strip()
+            if col == "sex":
+                data[col] = data[col].str.upper()
+            else:
+                data[col] = data[col].str.lower()
+
+    # Feature engineering umum
+    data["parent_edu"] = data["Medu"] + data["Fedu"]
+    data["social_index"] = data["goout"] + data["Walc"]
+    data["absence_per_study"] = (data["absences"] / (data["studytime"] + 1.0)).round(3)
+    data["has_failure"] = (data["failures"] > 0).astype(int)
+
+    # Feature engineering khusus mode tengah semester
+    if include_grades:
+        data["avg_grade"] = ((data["G1"] + data["G2"]) / 2.0).round(2)
+        data["grade_trend"] = data["G2"] - data["G1"]
+
+    return data
+
+
+def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
+    cat_cols = [c for c in CATEGORICAL_FEATURES if c in X.columns]
+    num_cols = [c for c in X.columns if c not in cat_cols]
+
+    num_pipe = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
+    cat_pipe = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "ohe",
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+            ),
+        ]
+    )
+
+    return ColumnTransformer(
+        transformers=[
+            ("num", num_pipe, num_cols),
+            ("cat", cat_pipe, cat_cols),
+        ]
+    )
+
+
+def tune_threshold_oof(
+    pipeline: Pipeline, X_train: pd.DataFrame, y_train: pd.Series, cv: StratifiedKFold
+) -> float:
+    """Mencari threshold keputusan optimal hanya dari Out-of-Fold data latih (anti leakage)."""
+    oof_proba = cross_val_predict(
+        pipeline, X_train, y_train, cv=cv, method="predict_proba"
+    )[:, 1]
+
+    best_thresh = 0.50
+    best_score = -1.0
+    best_recall_fail = -1.0
+
+    for thresh in np.arange(0.30, 0.71, 0.01):
+        preds = (oof_proba >= thresh).astype(int)
+        macro_f1 = f1_score(y_train, preds, average="macro", zero_division=0)
+        recall_fail = recall_score(y_train, preds, pos_label=0, zero_division=0)
+
+        # Prioritaskan Macro F1 terbaik; jika seri, pilih yang lebih sensitif menangkap risiko gagal
+        if (macro_f1 > best_score + 1e-4) or (
+            abs(macro_f1 - best_score) <= 1e-4 and recall_fail > best_recall_fail
+        ):
+            best_score = macro_f1
+            best_recall_fail = recall_fail
+            best_thresh = float(round(thresh, 2))
+
+    return best_thresh
+
+
+def train_single_mode(
+    df: pd.DataFrame,
+    y: pd.Series,
+    raw_features: list[str],
+    include_grades: bool,
+    mode_meta: dict,
+) -> dict:
+    X_raw = df[raw_features].copy()
+    X_feat = engineer_features(X_raw, include_grades=include_grades)
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X_feat, y, test_size=0.20, random_state=42, stratify=y
+    )
+
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    preprocessor = build_preprocessor(X_train)
+
+    # 1. Baseline DummyClassifier (tebak kelas mayoritas)
+    dummy = DummyClassifier(strategy="most_frequent")
+    dummy.fit(X_train, y_train)
+    dummy_pred = dummy.predict(X_test)
+    baseline_metrics = {
+        "accuracy": float(accuracy_score(y_test, dummy_pred)),
+        "macro_f1": float(f1_score(y_test, dummy_pred, average="macro", zero_division=0)),
+        "recall_tidak_lulus": float(
+            recall_score(y_test, dummy_pred, pos_label=0, zero_division=0)
+        ),
+        "recall_lulus": float(
+            recall_score(y_test, dummy_pred, pos_label=1, zero_division=0)
+        ),
     }
-    print(
-        f"{nama:22s} | Akurasi: {hasil_cv[nama]['mean_accuracy']:.2%} (+/- {hasil_cv[nama]['std_accuracy']:.2%}) "
-        f"| Macro F1: {hasil_cv[nama]['mean_f1_macro']:.2%} (+/- {hasil_cv[nama]['std_f1_macro']:.2%})"
-    )
 
-# Memilih model terbaik berdasarkan rata-rata akurasi cross-validation
-nama_terbaik = max(hasil_cv, key=lambda k: hasil_cv[k]["mean_accuracy"])
-print(f"\nModel terbaik (berdasarkan rata-rata akurasi CV): {nama_terbaik}")
+    # 2. Kandidat model dengan class_weight="balanced" + GridSearchCV
+    candidates = {
+        "LogisticRegression": (
+            LogisticRegression(
+                max_iter=1000, class_weight="balanced", random_state=42
+            ),
+            {"clf__C": [0.1, 0.5, 1.0, 2.0]},
+        ),
+        "RandomForest": (
+            RandomForestClassifier(class_weight="balanced", random_state=42),
+            {
+                "clf__n_estimators": [150, 250],
+                "clf__max_depth": [4, 6, 8, None],
+                "clf__min_samples_leaf": [2, 4],
+            },
+        ),
+        "HistGradientBoosting": (
+            HistGradientBoostingClassifier(
+                class_weight="balanced", random_state=42
+            ),
+            {
+                "clf__max_depth": [3, 5],
+                "clf__learning_rate": [0.05, 0.1],
+                "clf__max_iter": [100, 150],
+            },
+        ),
+    }
 
-model = kandidat_model[nama_terbaik]
+    cv_results = []
+    best_model_name = ""
+    best_estimator = None
+    best_cv_f1 = -1.0
+    best_params = {}
 
-# Melatih model terbaik menggunakan data pelatihan
-print("\nSedang melatih model AI...")
-
-waktu_mulai = time.time()
-model.fit(X_train, y_train)
-waktu_latih = time.time() - waktu_mulai
-
-print(f"Pelatihan model berhasil! ({waktu_latih:.1f} detik)")
-
-
-# Menguji model pada data pengujian
-y_pred = model.predict(X_test)
-y_prob = model.predict_proba(X_test)[:, 1]
-
-# Menghitung metrik evaluasi
-accuracy = accuracy_score(y_test, y_pred)
-
-f1 = f1_score(
-    y_test,
-    y_pred,
-    average="macro",
-    zero_division=0
-)
-
-roc_auc = roc_auc_score(y_test, y_prob)
-
-print("\n=== HASIL EVALUASI MODEL TERBAIK ===")
-print(f"Model yang dipilih : {nama_terbaik}")
-print(f"Akurasi model      : {accuracy:.2%}")
-print(f"F1-score (macro)   : {f1:.2%}")
-print(f"ROC-AUC            : {roc_auc:.3f}")
-
-print("\nLaporan klasifikasi:")
-print(classification_report(
-    y_test,
-    y_pred,
-    labels=[0, 1],
-    target_names=["Tidak Lulus", "Lulus"],
-    zero_division=0
-))
-
-print("\nConfusion Matrix:")
-cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
-print(cm)
-
-
-# Menghitung Feature Importance (Gini/Model + Permutation Importance Macro F1)
-def hitung_feature_importance(model_pipeline, X_eval, y_eval, num_cols, cat_cols):
-    preprocessor = model_pipeline.named_steps["preprocessor"]
-    classifier = model_pipeline.named_steps["classifier"]
-
-    # Memetakan kolom hasil One-Hot kembali ke 25 nama fitur asli
-    onehot = preprocessor.named_transformers_["cat"].named_steps["onehot"]
-    asal_fitur = list(num_cols)
-    for col, kategori in zip(cat_cols, onehot.categories_):
-        asal_fitur.extend([col] * len(kategori))
-
-    if hasattr(classifier, "feature_importances_"):
-        skor_mentah = classifier.feature_importances_
-        metode = "Tree Feature Importance (Gini)"
-        df_sementara = pd.DataFrame({
-            "feature": asal_fitur,
-            "importance": skor_mentah
-        })
-        fi_df = df_sementara.groupby("feature", as_index=False)["importance"].sum()
-    elif hasattr(classifier, "coef_"):
-        skor_mentah = np.abs(classifier.coef_[0])
-        metode = "Absolute Logistic Coefficient"
-        df_sementara = pd.DataFrame({
-            "feature": asal_fitur,
-            "importance": skor_mentah
-        })
-        fi_df = df_sementara.groupby("feature", as_index=False)["importance"].sum()
-    else:
-        perm_fallback = permutation_importance(
-            model_pipeline,
-            X_eval,
-            y_eval,
-            n_repeats=20,
-            random_state=42,
-            scoring="f1_macro"
+    for name, (clf, param_grid) in candidates.items():
+        pipe = Pipeline(steps=[("prep", preprocessor), ("clf", clf)])
+        search = GridSearchCV(
+            estimator=pipe,
+            param_grid=param_grid,
+            scoring={"macro_f1": "f1_macro", "accuracy": "accuracy"},
+            refit="macro_f1",
+            cv=skf,
+            n_jobs=-1,
         )
-        metode = "Permutation Importance (Macro F1)"
-        fi_df = pd.DataFrame({
-            "feature": list(X_eval.columns),
-            "importance": np.clip(perm_fallback.importances_mean, 0, None)
-        })
+        search.fit(X_train, y_train)
 
-    total = fi_df["importance"].sum()
-    if total > 0:
-        fi_df["importance"] = fi_df["importance"] / total
+        idx = search.best_index_
+        mean_f1 = float(search.cv_results_["mean_test_macro_f1"][idx])
+        std_f1 = float(search.cv_results_["std_test_macro_f1"][idx])
+        mean_acc = float(search.cv_results_["mean_test_accuracy"][idx])
 
-    fi_df["importance_pct"] = (fi_df["importance"] * 100).round(2)
+        cv_results.append(
+            {
+                "model": name,
+                "cv_accuracy": round(mean_acc, 4),
+                "cv_macro_f1": round(mean_f1, 4),
+                "cv_macro_f1_std": round(std_f1, 4),
+                "best_params": {
+                    k.replace("clf__", ""): v for k, v in search.best_params_.items()
+                },
+            }
+        )
 
-    # Pembanding adil: seberapa besar Macro F1 turun saat fitur diacak di data uji
+        if mean_f1 > best_cv_f1:
+            best_cv_f1 = mean_f1
+            best_model_name = name
+            best_estimator = search.best_estimator_
+            best_params = {
+                k.replace("clf__", ""): v for k, v in search.best_params_.items()
+            }
+
+    # 3. Threshold tuning via Out-of-Fold (hanya di X_train)
+    best_threshold = tune_threshold_oof(best_estimator, X_train, y_train, skf)
+
+    # 4. Evaluasi jujur di data uji (20% unseen data)
+    y_proba = best_estimator.predict_proba(X_test)[:, 1]
+    y_pred = (y_proba >= best_threshold).astype(int)
+    cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
+
+    test_metrics = {
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "macro_f1": float(f1_score(y_test, y_pred, average="macro", zero_division=0)),
+        "roc_auc": float(roc_auc_score(y_test, y_proba)),
+        "precision_tidak_lulus": float(
+            precision_score(y_test, y_pred, pos_label=0, zero_division=0)
+        ),
+        "recall_tidak_lulus": float(
+            recall_score(y_test, y_pred, pos_label=0, zero_division=0)
+        ),
+        "f1_tidak_lulus": float(
+            f1_score(y_test, y_pred, pos_label=0, zero_division=0)
+        ),
+        "precision_lulus": float(
+            precision_score(y_test, y_pred, pos_label=1, zero_division=0)
+        ),
+        "recall_lulus": float(
+            recall_score(y_test, y_pred, pos_label=1, zero_division=0)
+        ),
+        "f1_lulus": float(f1_score(y_test, y_pred, pos_label=1, zero_division=0)),
+    }
+
+    # 5. Permutation Importance (konsisten untuk semua algoritma)
     perm = permutation_importance(
-        model_pipeline,
-        X_eval,
-        y_eval,
-        n_repeats=20,
+        best_estimator,
+        X_train,
+        y_train,
+        n_repeats=15,
         random_state=42,
-        scoring="f1_macro"
+        scoring="f1_macro",
     )
-    perm_df = pd.DataFrame({
-        "feature": list(X_eval.columns),
-        "perm_importance_f1": perm.importances_mean.round(4)
-    })
+    raw_imp = np.maximum(perm.importances_mean, 0.0)
+    total_imp = float(raw_imp.sum())
+    feature_importance = []
+    for feat, val in zip(X_train.columns, raw_imp):
+        pct = (float(val) / total_imp * 100.0) if total_imp > 0 else 0.0
+        feature_importance.append(
+            {"feature": feat, "importance_pct": round(pct, 2)}
+        )
+    feature_importance.sort(key=lambda x: x["importance_pct"], reverse=True)
 
-    fi_df = fi_df.merge(perm_df, on="feature", how="left")
-    fi_df = fi_df.sort_values("importance", ascending=False).reset_index(drop=True)
-    return fi_df, metode
+    return {
+        **mode_meta,
+        "include_grades": include_grades,
+        "raw_features": raw_features,
+        "all_features": list(X_train.columns),
+        "best_model_name": best_model_name,
+        "best_params": best_params,
+        "threshold": best_threshold,
+        "pipeline": best_estimator,
+        "cv_results": sorted(cv_results, key=lambda x: x["cv_macro_f1"], reverse=True),
+        "baseline_metrics": baseline_metrics,
+        "test_metrics": test_metrics,
+        "confusion_matrix": cm.tolist(),  # [[TN, FP], [FN, TP]]
+        "feature_importance": feature_importance,
+        "n_train": int(len(X_train)),
+        "n_test": int(len(X_test)),
+    }
 
 
-fi_df, fi_method = hitung_feature_importance(
-    model,
-    X_test,
-    y_test,
-    numeric_features,
-    categorical_features
-)
+def main():
+    df = load_dataset()
+    y = (df["G3"] >= 10).astype(int)
 
-print(f"\n=== PERINGKAT {len(feature_columns)} FITUR ({fi_method} & Permutation F1) ===")
-for idx, row in fi_df.iterrows():
-    print(
-        f"{idx + 1:2d}. {row['feature']:12s} | Gini: {row['importance_pct']:5.2f}% "
-        f"| Perm F1: {row['perm_importance_f1']:+.4f}"
+    print("=" * 65)
+    print("PELATIHAN MODEL AI PREDIKSI KELULUSAN SISWA (V2 — DUAL MODE)")
+    print("=" * 65)
+    print(f"Total data: {len(df)} siswa | Lulus: {int(y.sum())} | Tidak Lulus: {int((y == 0).sum())}\n")
+
+    early_result = train_single_mode(
+        df=df,
+        y=y,
+        raw_features=EARLY_RAW_FEATURES,
+        include_grades=False,
+        mode_meta={
+            "key": "early",
+            "name": "Deteksi Dini (Awal Semester)",
+            "short_name": "Deteksi Dini",
+            "description": (
+                "Memprediksi risiko kelulusan sebelum nilai ujian keluar "
+                "(15 fitur perilaku & latar belakang + 4 fitur rekayasa, bebas data leakage)."
+            ),
+        },
     )
 
-
-# Membuat folder laporan jika belum ada
-REPORT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Menyimpan model AI
-joblib.dump(model, MODEL_PATH)
-
-# Menyimpan laporan evaluasi
-evaluation = {
-    "model_name": nama_terbaik,
-    "trained_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-    "n_features": len(feature_columns),
-    "selected_features": feature_columns,
-    "numeric_features": numeric_features,
-    "categorical_features": categorical_features,
-    "feature_selection_note": "Top 15 fitur terpilih berdasarkan ambang batas Gini Importance >= 3.0% dari 25 fitur awal",
-    "accuracy": float(accuracy),
-    "f1_macro": float(f1),
-    "roc_auc": float(roc_auc),
-    "feature_importance_method": fi_method,
-    "cv_results": {
-        nama: {
-            "mean_accuracy": data["mean_accuracy"],
-            "std_accuracy": data["std_accuracy"],
-            "mean_f1_macro": data["mean_f1_macro"],
-            "std_f1_macro": data["std_f1_macro"]
-        }
-        for nama, data in hasil_cv.items()
-    },
-    "classification_report": classification_report(
-        y_test,
-        y_pred,
-        labels=[0, 1],
-        target_names=["Tidak Lulus", "Lulus"],
-        output_dict=True,
-        zero_division=0
+    midterm_result = train_single_mode(
+        df=df,
+        y=y,
+        raw_features=MIDTERM_RAW_FEATURES,
+        include_grades=True,
+        mode_meta={
+            "key": "midterm",
+            "name": "Monitoring Tengah Semester (+ G1 & G2)",
+            "short_name": "Tengah Semester",
+            "description": (
+                "Memprediksi kelulusan akhir setelah nilai ujian periode 1 (G1) "
+                "dan periode 2 (G2) tersedia untuk intervensi menjelang ujian akhir."
+            ),
+        },
     )
-}
 
-with open(REPORT_DIR / "evaluation.json", "w", encoding="utf-8") as file:
-    json.dump(evaluation, file, indent=4)
+    bundle = {
+        "version": "2.0",
+        "dataset_summary": {
+            "total_students": int(len(df)),
+            "pass_count": int(y.sum()),
+            "fail_count": int((y == 0).sum()),
+            "pass_rate": round(float(y.mean() * 100), 2),
+            "avg_g3": round(float(df["G3"].mean()), 2),
+        },
+        "modes": {
+            "early": early_result,
+            "midterm": midterm_result,
+        },
+    }
 
-# Menyimpan confusion matrix ke CSV
-cm_df = pd.DataFrame(
-    cm,
-    index=["Aktual Tidak Lulus", "Aktual Lulus"],
-    columns=["Prediksi Tidak Lulus", "Prediksi Lulus"]
-)
+    joblib.dump(bundle, "model_ai.pkl")
 
-cm_df.to_csv(REPORT_DIR / "confusion_matrix.csv")
+    # Simpan ringkasan metrik ke JSON untuk laporan & dokumentasi
+    Path("reports").mkdir(exist_ok=True)
+    summary_json = {
+        "version": bundle["version"],
+        "dataset_summary": bundle["dataset_summary"],
+        "modes": {
+            k: {mk: mv for mk, mv in v.items() if mk != "pipeline"}
+            for k, v in bundle["modes"].items()
+        },
+    }
+    with open("reports/metrics_v2.json", "w", encoding="utf-8") as f:
+        json.dump(summary_json, f, indent=2, ensure_ascii=False)
 
-# Menyimpan feature importance ke CSV
-fi_df.to_csv(REPORT_DIR / "feature_importance.csv", index=False)
+    # Cetak ringkasan hasil di terminal
+    for key in ["early", "midterm"]:
+        m = bundle["modes"][key]
+        tm = m["test_metrics"]
+        bm = m["baseline_metrics"]
+        cm = m["confusion_matrix"]
+        print(f"--- {m['name']} ---")
+        print(f"Model Terbaik   : {m['best_model_name']} | Threshold OOF: {m['threshold']:.2f}")
+        print(
+            f"Baseline Dummy  : Acc {bm['accuracy']*100:.2f}% | "
+            f"Macro F1 {bm['macro_f1']*100:.2f}% | Recall Tidak Lulus {bm['recall_tidak_lulus']*100:.2f}%"
+        )
+        print(
+            f"Hasil Uji Model : Acc {tm['accuracy']*100:.2f}% | "
+            f"Macro F1 {tm['macro_f1']*100:.2f}% | ROC-AUC {tm['roc_auc']:.3f}"
+        )
+        print(
+            f"Deteksi Risiko  : Recall Tidak Lulus {tm['recall_tidak_lulus']*100:.2f}% | "
+            f"Recall Lulus {tm['recall_lulus']*100:.2f}%"
+        )
+        print(
+            f"Confusion Matrix: TN={cm[0][0]}, FP={cm[0][1]}, FN={cm[1][0]}, TP={cm[1][1]}\n"
+        )
 
-print("\nModel berhasil disimpan di:", MODEL_PATH)
-print("Laporan evaluasi berhasil disimpan di:", REPORT_DIR)
-print("Feature importance berhasil disimpan di:", REPORT_DIR / "feature_importance.csv")
+    print("Berhasil disimpan ke 'model_ai.pkl' dan 'reports/metrics_v2.json'!")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,748 +1,1343 @@
-import json
 import io
 from pathlib import Path
+
+import altair as alt
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-# =========================
-# 1. PENGATURAN APLIKASI & LOKASI
-# =========================
-BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR / "dataset" / "student-mat.csv"
-MODEL_PATH = BASE_DIR / "model_ai.pkl"
-REPORT_PATH = BASE_DIR / "reports" / "evaluation.json"
-CM_PATH = BASE_DIR / "reports" / "confusion_matrix.csv"
-FI_PATH = BASE_DIR / "reports" / "feature_importance.csv"
-CSS_PATH = BASE_DIR / "style.css"
 
 st.set_page_config(
-    page_title="AI Prediksi Kelulusan",
+    page_title="AI Prediksi Kelulusan Siswa",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed",
 )
 
-# Memuat CSS eksternal jika berkas tersedia
-if CSS_PATH.exists():
-    with open(CSS_PATH, "r", encoding="utf-8") as f:
-        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
 
-# =========================
-# 2. MEMUAT MODEL & DATA EVALUASI
-# =========================
-@st.cache_resource
-def load_model():
-    return joblib.load(MODEL_PATH)
-
-if not MODEL_PATH.exists():
-    st.error(
-        "File model (`model_ai.pkl`) belum ditemukan. "
-        "Jalankan `python train_model.py` di terminal terlebih dahulu untuk melatih model."
-    )
-    st.stop()
-
-try:
-    model = load_model()
-except Exception as e:
-    st.error(f"Model AI gagal dimuat: {e}")
-    st.stop()
-
-report = {}
-if REPORT_PATH.exists():
+# Helper agar kompatibel di Streamlit versi lama maupun terbaru (>=1.50)
+def _use_new_width() -> bool:
     try:
-        with open(REPORT_PATH, "r", encoding="utf-8") as file:
-            report = json.load(file)
-    except (OSError, json.JSONDecodeError):
-        report = {}
+        parts = tuple(int(x) for x in st.__version__.split(".")[:2])
+        return parts >= (1, 50)
+    except Exception:
+        return False
 
-accuracy = report.get("accuracy")
-f1_macro = report.get("f1_macro")
-roc_auc = report.get("roc_auc")
-model_name = report.get("model_name", "Tidak diketahui")
-trained_at = report.get("trained_at")
-n_features = report.get("n_features", len(getattr(model, "feature_names_in_", [])))
-fi_method = report.get("feature_importance_method")
-fs_note = report.get("feature_selection_note")
-cv_results = report.get("cv_results", {})
-clf_report = report.get("classification_report", {})
+
+STRETCH_KW = {"width": "stretch"} if _use_new_width() else {"use_container_width": True}
+
+CATEGORICAL_FEATURES = ["schoolsup", "sex", "romantic", "activities"]
+
+FEATURE_LABELS = {
+    "failures": "Riwayat Gagal Kelas",
+    "absences": "Jumlah Absensi",
+    "studytime": "Waktu Belajar Mingguan",
+    "schoolsup": "Bimbingan Tambahan Sekolah",
+    "age": "Usia Siswa",
+    "health": "Kondisi Kesehatan",
+    "sex": "Jenis Kelamin",
+    "goout": "Frekuensi Keluar/Main",
+    "Walc": "Konsumsi Alkohol Akhir Pekan",
+    "freetime": "Waktu Luang",
+    "romantic": "Status Berpacaran",
+    "activities": "Ekstrakurikuler",
+    "Medu": "Pendidikan Ibu",
+    "Fedu": "Pendidikan Ayah",
+    "famrel": "Keharmonisan Keluarga",
+    "G1": "Nilai Ujian Periode 1 (G1)",
+    "G2": "Nilai Ujian Periode 2 (G2)",
+    "parent_edu": "Total Pendidikan Orang Tua (Rekayasa)",
+    "social_index": "Indeks Gaya Hidup Sosial (Rekayasa)",
+    "absence_per_study": "Rasio Absensi/Belajar (Rekayasa)",
+    "has_failure": "Indikator Pernah Gagal (Rekayasa)",
+    "avg_grade": "Rata-rata Nilai G1 & G2 (Rekayasa)",
+    "grade_trend": "Tren Nilai G2 - G1 (Rekayasa)",
+}
+
+DEFAULT_INPUTS = {
+    "failures": 0,
+    "absences": 4,
+    "studytime": 2,
+    "schoolsup": "no",
+    "age": 17,
+    "health": 4,
+    "sex": "F",
+    "goout": 3,
+    "Walc": 1,
+    "freetime": 3,
+    "romantic": "no",
+    "activities": "yes",
+    "Medu": 3,
+    "Fedu": 3,
+    "famrel": 4,
+    "G1": 12,
+    "G2": 13,
+}
+
+PRESET_AMAN = {
+    "failures": 0,
+    "absences": 2,
+    "studytime": 3,
+    "schoolsup": "no",
+    "age": 16,
+    "health": 4,
+    "sex": "F",
+    "goout": 2,
+    "Walc": 1,
+    "freetime": 3,
+    "romantic": "no",
+    "activities": "yes",
+    "Medu": 4,
+    "Fedu": 4,
+    "famrel": 5,
+    "G1": 15,
+    "G2": 16,
+}
+
+PRESET_RISIKO = {
+    "failures": 2,
+    "absences": 18,
+    "studytime": 1,
+    "schoolsup": "yes",
+    "age": 19,
+    "health": 2,
+    "sex": "M",
+    "goout": 5,
+    "Walc": 4,
+    "freetime": 4,
+    "romantic": "yes",
+    "activities": "no",
+    "Medu": 1,
+    "Fedu": 1,
+    "famrel": 2,
+    "G1": 7,
+    "G2": 6,
+}
+
+
+# ==================== STYLING & UI HELPERS ====================
+def inject_custom_css():
+    st.markdown(
+        """<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"], .stApp {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Latar belakang utama modern dark slate */
+.stApp {
+    background: radial-gradient(circle at 85% 0%, #172554 0%, #0f172a 40%, #090d16 100%);
+    color: #e2e8f0;
+}
+
+header[data-testid="stHeader"] {
+    background: rgba(9, 13, 22, 0.55);
+    backdrop-filter: blur(10px);
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3.5rem;
+    max-width: 1180px;
+}
+
+/* Teks & Heading */
+h1, h2, h3, h4, h5, p, label, span {
+    color: #e2e8f0;
+}
+
+.section-title {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin: 1.5rem 0 0.85rem 0;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Hero Banner */
+.hero-card {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 18px;
+    padding: 1.75rem 2rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #38bdf8 0%, #818cf8 50%, #34d399 100%);
+}
+
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    margin-bottom: 0.85rem;
+}
+
+.hero-title {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    margin-bottom: 0.45rem;
+}
+
+.hero-sub {
+    font-size: 0.93rem;
+    color: #94a3b8;
+    line-height: 1.55;
+    max-width: 780px;
+}
+
+/* Navigasi Tabs */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 0.5rem;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 14px;
+    padding: 0.38rem;
+    margin-bottom: 1.25rem;
+}
+
+.stTabs [data-baseweb="tab"] {
+    border-radius: 10px;
+    padding: 0.55rem 1.15rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #94a3b8;
+    border: none;
+    background: transparent;
+    transition: all 0.2s ease;
+}
+
+.stTabs [data-baseweb="tab"]:hover {
+    color: #f8fafc;
+    background: rgba(51, 65, 85, 0.45);
+}
+
+.stTabs [aria-selected="true"] {
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.5);
+}
+
+.stTabs [data-baseweb="tab-highlight"] {
+    display: none;
+}
+
+/* Mode Info Banner */
+.mode-banner {
+    background: rgba(30, 41, 59, 0.65);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-left: 4px solid #38bdf8;
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    margin: 0.75rem 0 1.2rem 0;
+}
+
+.mode-banner-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 0.25rem;
+}
+
+.mode-banner-desc {
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
+.mode-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+}
+
+.mode-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #e2e8f0;
+}
+
+/* KPI Grid & Cards */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.95rem;
+    margin: 0.9rem 0 1.35rem 0;
+}
+
+.kpi-card {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-left: 4px solid #38bdf8;
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.45);
+    transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+.kpi-card.accent-blue   { border-left-color: #38bdf8; }
+.kpi-card.accent-green  { border-left-color: #10b981; }
+.kpi-card.accent-red    { border-left-color: #f43f5e; }
+.kpi-card.accent-purple { border-left-color: #a78bfa; }
+.kpi-card.accent-amber  { border-left-color: #f59e0b; }
+
+.kpi-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    margin-bottom: 0.35rem;
+}
+
+.kpi-value {
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #f8fafc;
+    margin-bottom: 0.3rem;
+}
+
+.kpi-card.accent-blue   .kpi-value { color: #38bdf8; }
+.kpi-card.accent-green  .kpi-value { color: #34d399; }
+.kpi-card.accent-red    .kpi-value { color: #fb7185; }
+.kpi-card.accent-purple .kpi-value { color: #c4b5fd; }
+.kpi-card.accent-amber  .kpi-value { color: #fbbf24; }
+
+.kpi-note {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    line-height: 1.35;
+}
+
+/* Result Card Prediksi */
+.result-card {
+    border-radius: 16px;
+    padding: 1.5rem 1.65rem;
+    margin: 1.25rem 0 1.35rem 0;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.5);
+}
+
+.result-pass {
+    background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.92) 100%);
+    border-color: rgba(16, 185, 129, 0.45);
+    border-left: 5px solid #10b981;
+}
+
+.result-fail {
+    background: linear-gradient(135deg, rgba(136, 19, 55, 0.52) 0%, rgba(15, 23, 42, 0.92) 100%);
+    border-color: rgba(244, 63, 94, 0.48);
+    border-left: 5px solid #f43f5e;
+}
+
+.result-title {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-bottom: 0.35rem;
+}
+
+.result-meta {
+    font-size: 0.9rem;
+    color: #cbd5e1;
+    margin-bottom: 1rem;
+}
+
+.prob-bar-wrap {
+    width: 100%;
+    height: 13px;
+    background: rgba(15, 23, 42, 0.85);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    margin-bottom: 0.65rem;
+}
+
+.prob-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+}
+
+.prob-bar-fill.pass {
+    background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+}
+
+.prob-bar-fill.fail {
+    background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+}
+
+.prob-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+/* Rekomendasi & Faktor */
+.risk-item {
+    background: rgba(244, 63, 94, 0.1);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+    border-left: 4px solid #f43f5e;
+    border-radius: 10px;
+    padding: 0.78rem 1rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.88rem;
+    color: #fecdd3;
+    line-height: 1.5;
+}
+
+.good-item {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    border-left: 4px solid #10b981;
+    border-radius: 10px;
+    padding: 0.78rem 1rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.88rem;
+    color: #a7f3d0;
+    line-height: 1.5;
+}
+
+/* Confusion Matrix 2x2 */
+.cm-wrapper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin: 0.8rem 0 1.4rem 0;
+}
+
+@media (max-width: 640px) {
+    .cm-wrapper {
+        grid-template-columns: 1fr;
+    }
+    .hero-title {
+        font-size: 1.4rem;
+    }
+}
+
+.cm-cell {
+    border-radius: 14px;
+    padding: 1.15rem 1.3rem;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 23, 42, 0.85);
+}
+
+.cm-good {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.cm-bad {
+    background: linear-gradient(135deg, rgba(244, 63, 94, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border-color: rgba(244, 63, 94, 0.35);
+}
+
+.cm-warn {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.cm-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #cbd5e1;
+    margin-bottom: 0.3rem;
+}
+
+.cm-num {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #f8fafc;
+    margin-bottom: 0.35rem;
+}
+
+.cm-good .cm-num { color: #34d399; }
+.cm-bad  .cm-num { color: #fb7185; }
+.cm-warn .cm-num { color: #fbbf24; }
+
+.cm-desc {
+    font-size: 0.81rem;
+    color: #94a3b8;
+    line-height: 1.4;
+}
+
+/* Expander, Tombol, Input, & Tabel */
+div[data-testid="stExpander"] {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 14px;
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+}
+
+div[data-testid="stExpander"] summary {
+    font-weight: 600;
+    color: #f1f5f9;
+}
+
+.stButton > button {
+    border-radius: 11px;
+    font-weight: 600;
+    padding: 0.58rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(30, 41, 59, 0.75);
+    color: #f1f5f9;
+    transition: all 0.18s ease;
+}
+
+.stButton > button:hover {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.14);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.stButton > button[kind="primary"] {
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    border: none;
+    color: #ffffff;
+    box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.6);
+}
+
+.stButton > button[kind="primary"]:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+    box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.75);
+}
+
+.stDownloadButton > button {
+    border-radius: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(30, 41, 59, 0.75);
+    color: #e2e8f0;
+}
+
+.stDownloadButton > button:hover {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.16);
+    color: #ffffff;
+}
+
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div {
+    background-color: rgba(15, 23, 42, 0.85) !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
+    border-radius: 10px !important;
+}
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+div[data-testid="stFileUploader"] {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px dashed rgba(148, 163, 184, 0.3);
+    border-radius: 14px;
+    padding: 0.65rem;
+}
+</style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def style_altair_chart(chart: alt.Chart) -> alt.Chart:
+    return (
+        chart.configure(background="transparent")
+        .configure_view(strokeWidth=0)
+        .configure_axis(
+            labelColor="#cbd5e1",
+            titleColor="#94a3b8",
+            gridColor="rgba(148, 163, 184, 0.14)",
+            domainColor="rgba(148, 163, 184, 0.25)",
+            tickColor="rgba(148, 163, 184, 0.25)",
+            labelFontSize=12,
+            titleFontSize=12,
+        )
+        .configure_legend(
+            labelColor="#e2e8f0",
+            titleColor="#cbd5e1",
+        )
+    )
+
+
+def render_section_title(icon: str, text: str):
+    st.markdown(
+        f'<div class="section-title"><span>{icon}</span><span>{text}</span></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_hero():
+    html = (
+        '<div class="hero-card">'
+        '<div class="hero-badge">🎓 Machine Learning V2 • Dual-Mode &amp; Mobile-Friendly</div>'
+        '<div class="hero-title">AI Prediksi Kelulusan Siswa</div>'
+        '<div class="hero-sub">'
+        "Sistem peringatan dini &amp; monitoring kelulusan berbasis UCI Student Performance "
+        "dengan penanganan class imbalance, OOF threshold tuning, dan analisis risiko otomatis."
+        "</div>"
+        "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def render_mode_banner(mode_data: dict):
+    tm = mode_data["test_metrics"]
+    html = (
+        '<div class="mode-banner">'
+        f'<div class="mode-banner-title">{mode_data["name"]}</div>'
+        f'<div class="mode-banner-desc">{mode_data["description"]}</div>'
+        '<div class="mode-pills">'
+        f'<span class="mode-pill">🤖 Model: {mode_data["best_model_name"]}</span>'
+        f'<span class="mode-pill">🎯 Akurasi Uji: {tm["accuracy"]*100:.1f}%</span>'
+        f'<span class="mode-pill">🛡️ Recall Risiko: {tm["recall_tidak_lulus"]*100:.1f}%</span>'
+        f'<span class="mode-pill">📈 ROC-AUC: {tm["roc_auc"]:.3f}</span>'
+        "</div>"
+        "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def render_kpi_grid(items: list[tuple]):
+    accents_default = ["blue", "green", "amber", "purple"]
+    cards = []
+    for idx, item in enumerate(items):
+        label, value, note = item[0], item[1], item[2]
+        accent = item[3] if len(item) >= 4 else accents_default[idx % len(accents_default)]
+        cards.append(
+            f'<div class="kpi-card accent-{accent}">'
+            f'<div class="kpi-label">{label}</div>'
+            f'<div class="kpi-value">{value}</div>'
+            f'<div class="kpi-note">{note}</div>'
+            "</div>"
+        )
+    st.markdown(f'<div class="kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+
+def render_result_card(is_pass: bool, risk_level: str, thresh: float, prob_pass: float, prob_fail: float):
+    card_cls = "result-pass" if is_pass else "result-fail"
+    bar_cls = "pass" if is_pass else "fail"
+    status_text = (
+        "✅ DIPREDIKSI LULUS"
+        if is_pass
+        else "⚠️ BERISIKO TIDAK LULUS (PERLU PENDAMPINGAN)"
+    )
+    html = (
+        f'<div class="result-card {card_cls}">'
+        f'<div class="result-title">{status_text}</div>'
+        f'<div class="result-meta">Tingkat Risiko: <strong>{risk_level}</strong> &bull; Ambang Keputusan Model: <strong>{thresh*100:.0f}%</strong></div>'
+        '<div class="prob-bar-wrap">'
+        f'<div class="prob-bar-fill {bar_cls}" style="width: {prob_pass*100:.1f}%;"></div>'
+        "</div>"
+        '<div class="prob-labels">'
+        f'<span>Peluang Lulus: {prob_pass*100:.1f}%</span>'
+        f'<span>Risiko Tidak Lulus: {prob_fail*100:.1f}%</span>'
+        "</div>"
+        "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def render_confusion_matrix(cm):
+    html = (
+        '<div class="cm-wrapper">'
+        '<div class="cm-cell cm-good">'
+        '<div class="cm-title">True Negative (TN)</div>'
+        f'<div class="cm-num">{cm[0][0]}</div>'
+        '<div class="cm-desc">Asli Tidak Lulus &rarr; Terdeteksi Tidak Lulus</div>'
+        "</div>"
+        '<div class="cm-cell cm-bad">'
+        '<div class="cm-title">False Positive (FP)</div>'
+        f'<div class="cm-num">{cm[0][1]}</div>'
+        '<div class="cm-desc">Asli Tidak Lulus &rarr; Luput (Ditebak Lulus)</div>'
+        "</div>"
+        '<div class="cm-cell cm-warn">'
+        '<div class="cm-title">False Negative (FN)</div>'
+        f'<div class="cm-num">{cm[1][0]}</div>'
+        '<div class="cm-desc">Asli Lulus &rarr; Alarm Palsu (Ditebak Risiko)</div>'
+        "</div>"
+        '<div class="cm-cell cm-good">'
+        '<div class="cm-title">True Positive (TP)</div>'
+        f'<div class="cm-num">{cm[1][1]}</div>'
+        '<div class="cm-desc">Asli Lulus &rarr; Terdeteksi Lulus</div>'
+        "</div>"
+        "</div>"
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+# ==================== DATA & MODEL HELPERS ====================
+@st.cache_resource
+def load_bundle():
+    model_path = Path("model_ai.pkl")
+    if not model_path.exists():
+        return None
+    bundle = joblib.load(model_path)
+    if not isinstance(bundle, dict) or bundle.get("version") != "2.0":
+        return "OUTDATED"
+    return bundle
+
 
 @st.cache_data
 def load_dataset():
-    if not DATA_PATH.exists():
-        return None
-    try:
-        df_raw = pd.read_csv(DATA_PATH, sep=";")
-        if "G3" not in df_raw.columns or df_raw.empty:
-            return None
-        df_raw["target"] = (df_raw["G3"] >= 10).astype(int)
-        df_raw["Status Kelulusan"] = df_raw["target"].map({0: "Tidak Lulus", 1: "Lulus"})
-        return df_raw
-    except Exception:
-        return None
+    for path in [Path("dataset/student-mat.csv"), Path("student-mat.csv")]:
+        if path.exists():
+            df = pd.read_csv(path, sep=None, engine="python")
+            df.columns = [c.strip() for c in df.columns]
+            df["status_lulus"] = np.where(df["G3"] >= 10, "Lulus", "Tidak Lulus")
+            df["lulus_bin"] = (df["G3"] >= 10).astype(int)
+            return df
+    return None
 
-# =========================
-# 3. SIDEBAR NAVIGASI
-# =========================
-st.sidebar.title("🎓 AI Prediksi Kelulusan")
-menu = st.sidebar.radio(
-    "Navigasi",
-    ["🏠 Prediksi", "📈 Analisis Data", "📊 Evaluasi Model", "📄 Prediksi Batch"],
-    label_visibility="collapsed"
-)
 
-st.sidebar.markdown("---")
-st.sidebar.caption(
-    "Proyek demonstrasi Machine Learning. "
-    "Hasil prediksi bukan keputusan resmi."
-)
+def engineer_features(df: pd.DataFrame, include_grades: bool = False) -> pd.DataFrame:
+    data = df.copy()
+    num_cols = [
+        "failures",
+        "absences",
+        "studytime",
+        "age",
+        "health",
+        "goout",
+        "Walc",
+        "freetime",
+        "Medu",
+        "Fedu",
+        "famrel",
+    ]
+    if include_grades:
+        num_cols = num_cols + ["G1", "G2"]
 
-# =========================
-# UTILITAS
-# =========================
-KOLOM_INDO = {
-    "age": "Umur",
-    "Medu": "Pendidikan Ibu",
-    "Fedu": "Pendidikan Ayah",
-    "studytime": "Waktu Belajar",
-    "failures": "Kegagalan Kelas",
-    "absences": "Ketidakhadiran",
-    "health": "Kesehatan",
-    "famrel": "Hubungan Keluarga",
-    "freetime": "Waktu Luang",
-    "goout": "Frekuensi Keluar",
-    "Walc": "Alkohol Akhir Pekan",
-    "sex": "Jenis Kelamin",
-    "schoolsup": "Dukungan Sekolah",
-    "activities": "Ekstrakurikuler",
-    "romantic": "Hubungan Romantik"
-}
+    for col in num_cols:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
 
-FITUR_NUMERIK_15 = [
-    "age", "Medu", "Fedu", "studytime", "failures",
-    "absences", "health", "famrel", "freetime", "goout", "Walc"
-]
-FITUR_TERPILIH_15 = list(KOLOM_INDO.keys())
-
-LABEL_NILAI = {
-    "sex": {"F": "Perempuan", "M": "Laki-laki"},
-    "schoolsup": {"yes": "Ya", "no": "Tidak"},
-    "activities": {"yes": "Ya", "no": "Tidak"},
-    "romantic": {"yes": "Ya", "no": "Tidak"},
-    "Medu": {0: "0 - Tidak sekolah", 1: "1 - SD", 2: "2 - SMP", 3: "3 - SMA", 4: "4 - Perguruan tinggi"},
-    "Fedu": {0: "0 - Tidak sekolah", 1: "1 - SD", 2: "2 - SMP", 3: "3 - SMA", 4: "4 - Perguruan tinggi"},
-    "studytime": {1: "1 - < 2 jam", 2: "2 - 2–5 jam", 3: "3 - 5–10 jam", 4: "4 - > 10 jam"}
-}
-
-def kartu_prediksi(prediction, probability):
-    pct = max(0, min(100, int(round(probability * 100))))
-    if prediction == 1:
-        card_cls = "pred-card pred-card-pass"
-        fill_cls = "prob-fill-pass"
-        title = "✅ Prediksi: Lulus"
-    else:
-        card_cls = "pred-card pred-card-fail"
-        fill_cls = "prob-fill-fail"
-        title = "⚠️ Prediksi: Tidak Lulus"
-
-    st.markdown(f"""
-    <div class="{card_cls}">
-        <div class="pred-card-title">{title}</div>
-        <div class="pred-card-sub">Peluang kelulusan: {probability:.1%}</div>
-        <div class="prob-track">
-            <div class="{fill_cls}" style="width: {pct}%;"></div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-def buat_template_batch(kolom_fitur):
-    df_sumber = load_dataset()
-    if df_sumber is not None and all(c in df_sumber.columns for c in kolom_fitur):
-        return df_sumber[kolom_fitur].head(5).copy()
-
-    contoh_default = pd.DataFrame([
-        {"age": 17, "Medu": 4, "Fedu": 4, "studytime": 3, "failures": 0, "absences": 2, "health": 4, "famrel": 4, "freetime": 3, "goout": 2, "Walc": 1, "sex": "F", "schoolsup": "no", "activities": "yes", "romantic": "no"},
-        {"age": 18, "Medu": 2, "Fedu": 1, "studytime": 1, "failures": 2, "absences": 14, "health": 3, "famrel": 3, "freetime": 4, "goout": 5, "Walc": 4, "sex": "M", "schoolsup": "no", "activities": "no", "romantic": "yes"},
-        {"age": 16, "Medu": 3, "Fedu": 3, "studytime": 2, "failures": 0, "absences": 4, "health": 5, "famrel": 5, "freetime": 3, "goout": 3, "Walc": 2, "sex": "F", "schoolsup": "yes", "activities": "yes", "romantic": "no"},
-    ])
-    return contoh_default[kolom_fitur]
-
-FITUR_KATEGORIKAL_15 = ["sex", "schoolsup", "activities", "romantic"]
-
-BATAS_NUMERIK = {
-    "age": (15, 25),
-    "Medu": (0, 4),
-    "Fedu": (0, 4),
-    "studytime": (1, 4),
-    "failures": (0, 4),
-    "absences": (0, 93),
-    "health": (1, 5),
-    "famrel": (1, 5),
-    "freetime": (1, 5),
-    "goout": (1, 5),
-    "Walc": (1, 5),
-}
-
-NILAI_KATEGORI_VALID = {
-    "sex": {"F", "M"},
-    "schoolsup": {"yes", "no"},
-    "activities": {"yes", "no"},
-    "romantic": {"yes", "no"},
-}
-
-def baca_csv_fleksibel(file_bytes):
-    """Membaca CSV dengan deteksi otomatis pemisah koma (,) atau titik koma (;)."""
-    if not file_bytes or not file_bytes.strip():
-        raise ValueError("File CSV kosong dan tidak berisi data.")
-
-    df = None
-    pemisah = ","
-    last_err = None
-
-    for enc in ("utf-8-sig", "latin-1"):
-        try:
-            df_coba = pd.read_csv(io.BytesIO(file_bytes), sep=",", encoding=enc)
-            if len(df_coba.columns) == 1 and ";" in str(df_coba.columns[0]):
-                df_coba = pd.read_csv(io.BytesIO(file_bytes), sep=";", encoding=enc)
-                pemisah = ";"
-            df = df_coba
-            break
-        except UnicodeDecodeError as e:
-            last_err = e
-            continue
-
-    if df is None:
-        raise ValueError(f"Encoding file CSV tidak dapat dibaca: {last_err}")
-
-    df.columns = df.columns.astype(str).str.strip()
-    return df, pemisah
-
-def bersihkan_dan_validasi_batch(batch_df, kolom_wajib):
-    """Menormalisasi data batch dan mengumpulkan catatan peringatan jika ada anomali."""
-    X_clean = batch_df[kolom_wajib].copy()
-    peringatan = []
-
-    for col in kolom_wajib:
-        if col in FITUR_NUMERIK_15:
-            kosong_awal = int(X_clean[col].isna().sum())
-            konversi = pd.to_numeric(X_clean[col], errors="coerce")
-            rusak_teks = int(konversi.isna().sum()) - kosong_awal
-            X_clean[col] = konversi
-
-            if rusak_teks > 0:
-                peringatan.append(
-                    f"Kolom **{col}** memiliki {rusak_teks} nilai non-angka "
-                    "(diubah menjadi kosong dan diisi otomatis oleh imputer model)."
-                )
-            if kosong_awal > 0:
-                peringatan.append(
-                    f"Kolom **{col}** memiliki {kosong_awal} data kosong "
-                    "(diisi otomatis dengan median data latih)."
-                )
-
-            if col in BATAS_NUMERIK:
-                b_min, b_max = BATAS_NUMERIK[col]
-                valid_num = X_clean[col].dropna()
-                di_luar = int(((valid_num < b_min) | (valid_num > b_max)).sum())
-                if di_luar > 0:
-                    peringatan.append(
-                        f"Kolom **{col}** memiliki {di_luar} nilai di luar rentang wajar ({b_min}–{b_max})."
-                    )
-
-        elif col in FITUR_KATEGORIKAL_15:
-            seri = X_clean[col].astype("object")
-            mask_ada = seri.notna()
+    for col in CATEGORICAL_FEATURES:
+        if col in data.columns:
+            data[col] = data[col].astype(str).str.strip()
             if col == "sex":
-                seri.loc[mask_ada] = seri.loc[mask_ada].astype(str).str.strip().str.upper()
+                data[col] = data[col].str.upper()
             else:
-                seri.loc[mask_ada] = seri.loc[mask_ada].astype(str).str.strip().str.lower()
+                data[col] = data[col].str.lower()
 
-            seri = seri.replace("", float("nan"))
-            X_clean[col] = seri
+    data["parent_edu"] = data["Medu"] + data["Fedu"]
+    data["social_index"] = data["goout"] + data["Walc"]
+    data["absence_per_study"] = (data["absences"] / (data["studytime"] + 1.0)).round(3)
+    data["has_failure"] = (data["failures"] > 0).astype(int)
 
-            kosong_akhir = int(X_clean[col].isna().sum())
-            if kosong_akhir > 0:
-                peringatan.append(
-                    f"Kolom **{col}** memiliki {kosong_akhir} data kosong "
-                    "(diisi otomatis dengan kategori paling sering)."
-                )
+    if include_grades:
+        data["avg_grade"] = ((data["G1"] + data["G2"]) / 2.0).round(2)
+        data["grade_trend"] = data["G2"] - data["G1"]
 
-            if col in NILAI_KATEGORI_VALID:
-                nilai_valid = NILAI_KATEGORI_VALID[col]
-                tak_dikenal = sorted(set(X_clean[col].dropna().unique()) - nilai_valid)
-                if tak_dikenal:
-                    peringatan.append(
-                        f"Kolom **{col}** mengandung nilai tidak standar: {tak_dikenal} "
-                        f"(nilai standar: {sorted(nilai_valid)})."
-                    )
+    return data
 
-    return X_clean, peringatan
 
-# =========================
-# HALAMAN 1: PREDIKSI TUNGGAL
-# =========================
-if menu == "🏠 Prediksi":
-    st.markdown(f"""
-    <div class="hero">
-        <span class="hero-badge">🎓 Binary Classification • {n_features} Fitur Terpilih</span>
-        <h1>AI Prediksi Kelulusan Siswa</h1>
-        <p>
-            Sistem prediksi berbasis Machine Learning ({model_name}) untuk
-            membantu deteksi dini potensi kelulusan siswa secara cepat dan terukur.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
+def init_input_state():
+    for k, v in DEFAULT_INPUTS.items():
+        if f"in_{k}" not in st.session_state:
+            st.session_state[f"in_{k}"] = v
 
-    # Ringkasan model
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        st.metric("Status Model", "Aktif")
-    with col2:
-        st.metric("Akurasi Pengujian", f"{accuracy:.2%}" if accuracy is not None else "Belum tersedia")
-    with col3:
-        st.metric("ROC-AUC", f"{roc_auc:.3f}" if roc_auc is not None else "—")
-    with col4:
-        st.metric("Fitur Input", f"{n_features} fitur")
 
-    st.info(
-        "Catatan: aplikasi ini merupakan proyek demonstrasi berbasis dataset siswa di Portugal. "
-        "Hasil prediksi bukan keputusan kelulusan resmi."
-    )
+def apply_preset(preset_dict: dict):
+    for k, v in preset_dict.items():
+        st.session_state[f"in_{k}"] = v
 
-    st.markdown("## 📝 Formulir Data Siswa")
-    st.write("Masukkan 15 informasi utama siswa hasil seleksi fitur, kemudian tekan tombol prediksi.")
 
-    with st.form("form_prediksi"):
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            st.markdown("#### 👤 Profil & Keluarga")
-            age = st.number_input("Umur siswa", min_value=15, max_value=25, value=17)
-            sex = st.selectbox("Jenis kelamin", ["F", "M"],
-                format_func=lambda x: "Perempuan" if x == "F" else "Laki-laki")
-            medu = st.selectbox("Pendidikan ibu", [0, 1, 2, 3, 4],
-                format_func=lambda x: {0: "Tidak sekolah", 1: "SD", 2: "SMP", 3: "SMA", 4: "Perguruan tinggi"}[x])
-            fedu = st.selectbox("Pendidikan ayah", [0, 1, 2, 3, 4],
-                format_func=lambda x: {0: "Tidak sekolah", 1: "SD", 2: "SMP", 3: "SMA", 4: "Perguruan tinggi"}[x])
-            famrel = st.slider("Hubungan keluarga (1–5)", 1, 5, 4)
-
-        with col2:
-            st.markdown("#### 📚 Akademik & Dukungan")
-            studytime = st.selectbox("Waktu belajar per minggu", [1, 2, 3, 4],
-                format_func=lambda x: {1: "< 2 jam", 2: "2–5 jam", 3: "5–10 jam", 4: "> 10 jam"}[x])
-            failures = st.number_input("Kegagalan kelas sebelumnya", min_value=0, max_value=4, value=0)
-            absences = st.number_input("Jumlah ketidakhadiran", min_value=0, max_value=93, value=0)
-            schoolsup = st.selectbox("Dukungan sekolah", ["yes", "no"],
-                format_func=lambda x: "Ya" if x == "yes" else "Tidak")
-            activities = st.selectbox("Kegiatan ekstrakurikuler", ["yes", "no"],
-                format_func=lambda x: "Ya" if x == "yes" else "Tidak")
-
-        with col3:
-            st.markdown("#### 🔄 Gaya Hidup & Kesehatan")
-            freetime = st.slider("Waktu luang (1–5)", 1, 5, 3)
-            goout = st.slider("Frekuensi keluar bersama teman (1–5)", 1, 5, 3)
-            Walc = st.slider("Konsumsi alkohol akhir pekan (1–5)", 1, 5, 1)
-            health = st.slider("Kondisi kesehatan (1–5)", 1, 5, 3)
-            romantic = st.selectbox("Hubungan romantik", ["yes", "no"],
-                format_func=lambda x: "Ya" if x == "yes" else "Tidak")
-
-        submit = st.form_submit_button("🔍 Prediksi Kelulusan", use_container_width=True)
-
-    if submit:
-        input_data = pd.DataFrame([{
-            "age": age,
-            "Medu": medu,
-            "Fedu": fedu,
-            "studytime": studytime,
-            "failures": failures,
-            "absences": absences,
-            "health": health,
-            "famrel": famrel,
-            "freetime": freetime,
-            "goout": goout,
-            "Walc": Walc,
-            "sex": sex,
-            "schoolsup": schoolsup,
-            "activities": activities,
-            "romantic": romantic
-        }])
+def read_uploaded_csv(uploaded_file) -> pd.DataFrame:
+    raw_bytes = uploaded_file.getvalue()
+    last_err = None
+    for enc in ("utf-8-sig", "utf-8", "latin-1"):
         try:
-            if hasattr(model, "feature_names_in_"):
-                input_data = input_data[list(model.feature_names_in_)]
-            prediction = int(model.predict(input_data)[0])
-            idx_lulus = list(model.classes_).index(1) if hasattr(model, "classes_") else 1
-            probability = float(model.predict_proba(input_data)[0][idx_lulus])
-            st.markdown("---")
+            text = raw_bytes.decode(enc)
+            df = pd.read_csv(io.StringIO(text), sep=None, engine="python")
+            df.columns = [c.strip() for c in df.columns]
+            return df
+        except Exception as err:
+            last_err = err
+    raise ValueError(f"File CSV tidak dapat dibaca: {last_err}")
 
-            with st.container(border=True):
-                st.markdown("## 📊 Hasil Prediksi")
 
-                result_col, detail_col = st.columns([1, 2])
-                with result_col:
-                    kartu_prediksi(prediction, probability)
+def analyze_student_factors(inputs: dict, include_grades: bool) -> tuple[list[str], list[str]]:
+    risks = []
+    strengths = []
 
-                    prob_data = pd.DataFrame({
-                        "Kelas": ["Tidak Lulus", "Lulus"],
-                        "Peluang (%)": [round((1 - probability) * 100, 1), round(probability * 100, 1)]
-                    }).set_index("Kelas")
-                    st.bar_chart(prob_data)
+    if include_grades:
+        if inputs["G2"] < 10 or inputs["G1"] < 10:
+            risks.append(
+                f"Nilai ujian awal masih di bawah batas lulus 10 (G1={inputs['G1']}, G2={inputs['G2']}). Prioritaskan remedial materi inti."
+            )
+        elif inputs["G2"] >= 13:
+            strengths.append(
+                f"Capaian nilai tengah semester kuat (G1={inputs['G1']}, G2={inputs['G2']})."
+            )
+        if inputs["G2"] < inputs["G1"] - 1:
+            risks.append(
+                f"Tren nilai menurun dari G1 ({inputs['G1']}) ke G2 ({inputs['G2']}). Perlu evaluasi kendala belajar terbaru."
+            )
 
-                with detail_col:
-                    st.markdown("#### Ringkasan Data Siswa yang Dianalisis")
-                    display_data = input_data.rename(columns=KOLOM_INDO)
-                    st.dataframe(display_data, use_container_width=True, hide_index=True)
-
-                    st.caption(
-                        "Prediksi dibuat berdasarkan pola pada dataset latihan. "
-                        "Model memiliki keterbatasan dan tidak boleh digunakan "
-                        "sebagai satu-satunya dasar keputusan pendidikan."
-                    )
-
-        except Exception as e:
-            st.error(f"Prediksi gagal dilakukan: {e}")
-
-# =========================
-# HALAMAN 2: ANALISIS DATA (EDA)
-# =========================
-elif menu == "📈 Analisis Data":
-    st.markdown("# 📈 Eksplorasi & Analisis Dataset")
-    st.caption(
-        "Sumber data: UCI Student Performance (student-mat.csv, Portugal) • "
-        "Aturan kelulusan: nilai akhir G3 ≥ 10 = Lulus."
-    )
-
-    df_eda = load_dataset()
-    if df_eda is None:
-        st.error(f"Dataset tidak ditemukan di: {DATA_PATH}")
+    if inputs["failures"] >= 1:
+        risks.append(
+            f"Riwayat gagal kelas ({inputs['failures']}x) merupakan indikator risiko terkuat dalam data historis."
+        )
     else:
-        total_siswa = len(df_eda)
-        n_lulus = int((df_eda["target"] == 1).sum())
-        n_tidak_lulus = total_siswa - n_lulus
-        rata_g3 = float(df_eda["G3"].mean())
+        strengths.append("Tidak memiliki riwayat gagal kelas sebelumnya.")
 
-        col1, col2, col3, col4 = st.columns(4)
-        with col1:
-            st.metric("Total Siswa", f"{total_siswa} siswa")
-        with col2:
-            st.metric("Lulus (G3 ≥ 10)", f"{n_lulus} ({n_lulus / total_siswa:.1%})")
-        with col3:
-            st.metric("Tidak Lulus (G3 < 10)", f"{n_tidak_lulus} ({n_tidak_lulus / total_siswa:.1%})")
-        with col4:
-            st.metric("Rata-rata Nilai G3", f"{rata_g3:.2f} / 20")
+    if inputs["absences"] >= 10:
+        risks.append(
+            f"Ketidakhadiran tinggi ({inputs['absences']} hari) berpotensi membuat siswa tertinggal materi kelas."
+        )
+    elif inputs["absences"] <= 4:
+        strengths.append(f"Tingkat kehadiran sangat baik ({inputs['absences']} hari absen).")
 
-        st.markdown("## 📊 Distribusi Kelulusan & Nilai Akhir (G3)")
-        c_kiri, c_kanan = st.columns(2)
-        with c_kiri:
-            st.markdown("#### Proporsi Status Kelulusan")
-            dist_status = (
-                df_eda["Status Kelulusan"]
-                .value_counts()
-                .rename_axis("Status")
-                .to_frame("Jumlah Siswa")
-            )
-            st.bar_chart(dist_status)
+    if inputs["studytime"] == 1:
+        risks.append("Jam belajar mingguan rendah (< 2 jam/minggu). Disarankan membuat jadwal belajar terstruktur.")
+    elif inputs["studytime"] >= 3:
+        strengths.append("Komitmen waktu belajar mingguan tergolong tinggi.")
 
-        with c_kanan:
-            st.markdown("#### Sebaran Nilai Akhir (G3)")
-            dist_g3 = (
-                df_eda["G3"]
-                .value_counts()
-                .sort_index()
-                .rename_axis("Nilai G3")
-                .to_frame("Jumlah Siswa")
-            )
-            st.bar_chart(dist_g3)
-
-        st.markdown("## 🔎 Hubungan 15 Fitur Terpilih dengan Kelulusan")
-        fitur_pilih = st.selectbox(
-            "Pilih faktor yang ingin dianalisis:",
-            FITUR_TERPILIH_15,
-            index=FITUR_TERPILIH_15.index("failures"),
-            format_func=lambda x: f"{KOLOM_INDO.get(x, x)} ({x})"
+    if inputs["goout"] >= 4 or inputs["Walc"] >= 4:
+        risks.append(
+            f"Aktivitas nongkrong/gaya hidup sosial tinggi (keluar={inputs['goout']}/5, alkohol akhir pekan={inputs['Walc']}/5)."
         )
 
-        if fitur_pilih == "absences":
-            grup = pd.cut(
-                df_eda["absences"],
-                bins=[-1, 0, 5, 10, 20, float("inf")],
-                labels=["0 kali", "1–5 kali", "6–10 kali", "11–20 kali", "> 20 kali"]
-            )
-            ringkas = df_eda.groupby(grup, observed=False)["target"].agg(
-                Total="count",
-                Lulus="sum"
-            )
-            ringkas.index.name = "Kelompok Ketidakhadiran"
-        else:
-            seri = df_eda[fitur_pilih]
-            if fitur_pilih in LABEL_NILAI:
-                seri = seri.map(lambda v: LABEL_NILAI[fitur_pilih].get(v, v))
-            ringkas = df_eda.groupby(seri, observed=False)["target"].agg(
-                Total="count",
-                Lulus="sum"
-            )
-            ringkas.index.name = KOLOM_INDO.get(fitur_pilih, fitur_pilih)
+    if inputs["Medu"] + inputs["Fedu"] <= 2:
+        risks.append("Dukungan latar belakang pendidikan rumah relatif terbatas; bimbingan tambahan di sekolah sangat membantu.")
 
-        ringkas["Tidak Lulus"] = ringkas["Total"] - ringkas["Lulus"]
-        ringkas["Tingkat Kelulusan (%)"] = (
-            ringkas["Lulus"].div(ringkas["Total"]).mul(100).fillna(0).round(1)
+    if inputs["famrel"] <= 2:
+        risks.append("Skor keharmonisan keluarga rendah; disarankan pendekatan konseling guru BK.")
+
+    return risks, strengths
+
+
+# ==================== MULAI RENDER APLIKASI ====================
+inject_custom_css()
+init_input_state()
+
+bundle = load_bundle()
+df_dataset = load_dataset()
+
+render_hero()
+
+if bundle is None or bundle == "OUTDATED":
+    st.error(
+        "File `model_ai.pkl` versi 2.0 belum ditemukan. "
+        "Jalankan dulu perintah `python train_model.py` di terminal VS Code, lalu refresh halaman ini."
+    )
+    st.stop()
+
+# Navigasi utama di bagian atas (mudah dijangkau di HP maupun Desktop)
+tab_pred, tab_eda, tab_eval, tab_batch = st.tabs(
+    ["🎯 Prediksi", "📊 Analisis", "🧪 Evaluasi", "📂 Batch CSV"]
+)
+
+# ==============================================================================
+# TAB 1: PREDIKSI TUNGGAL
+# ==============================================================================
+with tab_pred:
+    mode_choice = st.radio(
+        "Pilih Mode Prediksi:",
+        options=["early", "midterm"],
+        format_func=lambda k: (
+            "🌱 Deteksi Dini (Awal Semester — 15 Fitur)"
+            if k == "early"
+            else "📈 Monitoring Tengah Semester (+ G1 & G2)"
+        ),
+        horizontal=True,
+    )
+    mode_data = bundle["modes"][mode_choice]
+    include_grades = mode_data["include_grades"]
+
+    render_mode_banner(mode_data)
+
+    # Tombol preset 1-klik untuk demo cepat di HP / depan dosen
+    st.caption("Isi cepat profil contoh untuk uji coba / demo:")
+    c_p1, c_p2, c_p3 = st.columns(3)
+    with c_p1:
+        st.button(
+            "✅ Profil Aman",
+            on_click=apply_preset,
+            args=(PRESET_AMAN,),
+            **STRETCH_KW,
+        )
+    with c_p2:
+        st.button(
+            "⚠️ Profil Berisiko",
+            on_click=apply_preset,
+            args=(PRESET_RISIKO,),
+            **STRETCH_KW,
+        )
+    with c_p3:
+        st.button(
+            "🔄 Reset Standar",
+            on_click=apply_preset,
+            args=(DEFAULT_INPUTS,),
+            **STRETCH_KW,
         )
 
-        g_col, t_col = st.columns([3, 2])
-        with g_col:
-            st.markdown(f"#### Tingkat Kelulusan (%) berdasarkan {KOLOM_INDO.get(fitur_pilih, fitur_pilih)}")
-            st.bar_chart(ringkas[["Tingkat Kelulusan (%)"]])
-        with t_col:
-            st.markdown("#### Rincian Jumlah Siswa")
-            st.dataframe(ringkas, use_container_width=True)
+    st.write("")
 
-        st.markdown("## ⚖️ Perbandingan Rata-rata Fitur Numerik (Lulus vs Tidak Lulus)")
-        perbandingan = df_eda.groupby("Status Kelulusan")[FITUR_NUMERIK_15].mean().T.round(2)
-        perbandingan.index = [f"{KOLOM_INDO.get(c, c)} ({c})" for c in perbandingan.index]
-        perbandingan.index.name = "Fitur Numerik"
-        if "Lulus" in perbandingan.columns and "Tidak Lulus" in perbandingan.columns:
-            perbandingan["Selisih (Lulus - Tidak Lulus)"] = (
-                perbandingan["Lulus"] - perbandingan["Tidak Lulus"]
-            ).round(2)
-        st.dataframe(perbandingan, use_container_width=True)
+    # Form terstruktur dalam kartu lipat (ringkas di layar HP)
+    if include_grades:
+        with st.expander("📝 Nilai Ujian Awal (Khusus Mode Tengah Semester)", expanded=True):
+            g1_col, g2_col = st.columns(2)
+            with g1_col:
+                st.slider("Nilai Periode 1 — G1 (0–20)", 0, 20, key="in_G1")
+            with g2_col:
+                st.slider("Nilai Periode 2 — G2 (0–20)", 0, 20, key="in_G2")
 
-        with st.expander("📋 Lihat Pratinjau Dataset & Statistik Deskriptif (15 Fitur + G3)"):
-            kolom_tampil = FITUR_TERPILIH_15 + ["G3", "Status Kelulusan"]
-            st.markdown("**10 Baris Pertama:**")
-            st.dataframe(df_eda[kolom_tampil].head(10), use_container_width=True, hide_index=True)
-            st.markdown("**Statistik Deskriptif Fitur Numerik & G3:**")
-            st.dataframe(
-                df_eda[FITUR_NUMERIK_15 + ["G3"]].describe().round(2).T,
-                use_container_width=True
+    with st.expander("📚 Akademik & Kebiasaan Belajar", expanded=True):
+        a1, a2, a3 = st.columns(3)
+        with a1:
+            st.selectbox(
+                "Riwayat Gagal Kelas (failures)",
+                options=[0, 1, 2, 3],
+                format_func=lambda x: f"{x} kali" if x < 3 else "3+ kali",
+                key="in_failures",
+            )
+        with a2:
+            st.selectbox(
+                "Jam Belajar / Minggu (studytime)",
+                options=[1, 2, 3, 4],
+                format_func=lambda x: {
+                    1: "1 (< 2 jam)",
+                    2: "2 (2–5 jam)",
+                    3: "3 (5–10 jam)",
+                    4: "4 (> 10 jam)",
+                }[x],
+                key="in_studytime",
+            )
+        with a3:
+            st.selectbox(
+                "Bimbingan Tambahan (schoolsup)",
+                options=["no", "yes"],
+                format_func=lambda x: "Ya" if x == "yes" else "Tidak",
+                key="in_schoolsup",
             )
 
-# =========================
-# HALAMAN 3: EVALUASI MODEL
-# =========================
-elif menu == "📊 Evaluasi Model":
-    st.markdown("# 📊 Evaluasi Model")
-    st.caption(f"Model: **{model_name}**" + (f" • Dilatih: {trained_at}" if trained_at else ""))
+    with st.expander("🕒 Kedisiplinan & Profil Siswa", expanded=False):
+        d1, d2 = st.columns(2)
+        with d1:
+            st.number_input("Jumlah Absensi (0–93 hari)", 0, 93, key="in_absences")
+            st.slider("Usia Siswa (tahun)", 15, 22, key="in_age")
+        with d2:
+            st.slider("Kondisi Kesehatan (1=Buruk, 5=Sangat Baik)", 1, 5, key="in_health")
+            st.selectbox(
+                "Jenis Kelamin (sex)",
+                options=["F", "M"],
+                format_func=lambda x: "Perempuan (F)" if x == "F" else "Laki-laki (M)",
+                key="in_sex",
+            )
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        st.metric("Akurasi Pengujian", f"{accuracy:.2%}" if accuracy is not None else "—")
-    with col2:
-        st.metric("F1-Score (macro)", f"{f1_macro:.2%}" if f1_macro is not None else "—")
-    with col3:
-        st.metric("ROC-AUC", f"{roc_auc:.3f}" if roc_auc is not None else "—")
+    with st.expander("🎮 Gaya Hidup & Aktivitas Sosial", expanded=False):
+        s1, s2 = st.columns(2)
+        with s1:
+            st.slider("Frekuensi Nongkrong/Keluar (1–5)", 1, 5, key="in_goout")
+            st.slider("Konsumsi Alkohol Akhir Pekan (1–5)", 1, 5, key="in_Walc")
+            st.slider("Waktu Luang Setelah Sekolah (1–5)", 1, 5, key="in_freetime")
+        with s2:
+            st.selectbox(
+                "Sedang Berpacaran (romantic)",
+                options=["no", "yes"],
+                format_func=lambda x: "Ya" if x == "yes" else "Tidak",
+                key="in_romantic",
+            )
+            st.selectbox(
+                "Ikut Ekstrakurikuler (activities)",
+                options=["yes", "no"],
+                format_func=lambda x: "Ya" if x == "yes" else "Tidak",
+                key="in_activities",
+            )
 
-    st.markdown("## 🔄 Hasil Cross-Validation")
-    if cv_results:
-        cv_df = pd.DataFrame(cv_results).T
-        cv_df.index.name = "Model"
-        rename_map = {
-            "mean_accuracy": "Akurasi Rata-rata",
-            "std_accuracy": "Std Akurasi",
-            "mean_f1_macro": "Macro F1 Rata-rata",
-            "std_f1_macro": "Std Macro F1"
+    with st.expander("🏠 Latar Belakang & Dukungan Keluarga", expanded=False):
+        edu_map = {
+            0: "0 (Tidak Sekolah)",
+            1: "1 (SD)",
+            2: "2 (SMP)",
+            3: "3 (SMA)",
+            4: "4 (Perguruan Tinggi)",
         }
-        cv_df = cv_df.rename(columns=rename_map)
-        for col in rename_map.values():
-            if col in cv_df.columns:
-                cv_df[col] = cv_df[col].map("{:.2%}".format)
-        st.dataframe(cv_df, use_container_width=True)
-    else:
-        st.info("Data cross-validation belum tersedia.")
+        k1, k2, k3 = st.columns(3)
+        with k1:
+            st.selectbox(
+                "Pendidikan Ibu (Medu)",
+                options=[0, 1, 2, 3, 4],
+                format_func=lambda x: edu_map[x],
+                key="in_Medu",
+            )
+        with k2:
+            st.selectbox(
+                "Pendidikan Ayah (Fedu)",
+                options=[0, 1, 2, 3, 4],
+                format_func=lambda x: edu_map[x],
+                key="in_Fedu",
+            )
+        with k3:
+            st.slider("Keharmonisan Keluarga (1–5)", 1, 5, key="in_famrel")
 
-    st.markdown("## ⭐ Feature Importance (Faktor Paling Berpengaruh)")
-    if fi_method or fs_note:
-        info_parts = []
-        if fi_method:
-            info_parts.append(f"Metode: **{fi_method}**")
-        if fs_note:
-            info_parts.append(fs_note)
-        st.caption(" • ".join(info_parts))
-
-    if FI_PATH.exists():
-        try:
-            fi_df = pd.read_csv(FI_PATH)
-            if fi_df.empty or not {"feature", "importance_pct"}.issubset(fi_df.columns):
-                st.warning("Format file feature_importance.csv tidak lengkap. Jalankan ulang train_model.py.")
-            else:
-                fi_df["Faktor"] = fi_df["feature"].map(lambda x: f"{KOLOM_INDO.get(x, x)} ({x})")
-
-                chart_df = (
-                    fi_df.sort_values("importance_pct", ascending=True)
-                    .set_index("Faktor")[["importance_pct"]]
-                    .rename(columns={"importance_pct": "Kontribusi (%)"})
-                )
-                try:
-                    st.bar_chart(chart_df, horizontal=True)
-                except TypeError:
-                    st.bar_chart(chart_df)
-
-                kolom_fi = ["Faktor", "importance_pct"]
-                if "perm_importance_f1" in fi_df.columns:
-                    kolom_fi.append("perm_importance_f1")
-
-                fi_display = fi_df[kolom_fi].rename(columns={
-                    "importance_pct": "Kontribusi Gini (%)",
-                    "perm_importance_f1": "Permutation F1 (Data Uji)"
-                })
-                st.dataframe(fi_display, use_container_width=True, hide_index=True)
-        except Exception as e:
-            st.warning(f"Gagal membaca data feature importance: {e}")
-    else:
-        st.info("Data feature importance belum tersedia. Jalankan train_model.py terlebih dahulu.")
-
-    st.markdown("## 📋 Classification Report")
-    if clf_report:
-        rows = [
-            {
-                "Kelas": k,
-                "Precision": f"{v.get('precision', 0):.2%}",
-                "Recall": f"{v.get('recall', 0):.2%}",
-                "F1-Score": f"{v.get('f1-score', 0):.2%}",
-                "Jumlah Data (Support)": int(v.get("support", 0))
-            }
-            for k, v in clf_report.items() if isinstance(v, dict)
-        ]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-    else:
-        st.info("Laporan klasifikasi belum tersedia.")
-
-    st.markdown("## 🔢 Confusion Matrix")
-    if CM_PATH.exists():
-        try:
-            cm_df = pd.read_csv(CM_PATH, index_col=0)
-            if cm_df.shape == (2, 2):
-                tn = int(cm_df.iloc[0, 0])
-                fp = int(cm_df.iloc[0, 1])
-                fn = int(cm_df.iloc[1, 0])
-                tp = int(cm_df.iloc[1, 1])
-
-                st.markdown(f"""
-                <div class="cm-grid">
-                    <div class="cm-cell cm-tn">
-                        <div class="cm-label">True Negative (TN) • Tepat</div>
-                        <div class="cm-val">{tn} siswa</div>
-                        <div class="cm-desc">Aktual <b>Tidak Lulus</b> & diprediksi <b>Tidak Lulus</b></div>
-                    </div>
-                    <div class="cm-cell cm-fp">
-                        <div class="cm-label">False Positive (FP) • Meleset</div>
-                        <div class="cm-val">{fp} siswa</div>
-                        <div class="cm-desc">Aktual <b>Tidak Lulus</b> tapi diprediksi <b>Lulus</b></div>
-                    </div>
-                    <div class="cm-cell cm-fn">
-                        <div class="cm-label">False Negative (FN) • Meleset</div>
-                        <div class="cm-val">{fn} siswa</div>
-                        <div class="cm-desc">Aktual <b>Lulus</b> tapi diprediksi <b>Tidak Lulus</b></div>
-                    </div>
-                    <div class="cm-cell cm-tp">
-                        <div class="cm-label">True Positive (TP) • Tepat</div>
-                        <div class="cm-val">{tp} siswa</div>
-                        <div class="cm-desc">Aktual <b>Lulus</b> & diprediksi <b>Lulus</b></div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-
-            with st.expander("Lihat Tabel Matriks Mentah"):
-                st.dataframe(cm_df, use_container_width=True)
-        except Exception as e:
-            st.warning(f"Gagal membaca confusion matrix: {e}")
-    else:
-        st.info("Confusion matrix belum tersedia.")
-
-# =========================
-# HALAMAN 3: PREDIKSI BATCH
-# =========================
-else:
-    st.markdown("# 📄 Prediksi Batch")
-    st.write(
-        "Unggah file CSV (pemisah koma `,` atau titik koma `;`) berisi banyak siswa sekaligus, "
-        "lalu unduh hasil prediksinya."
+    predict_clicked = st.button(
+        "🔍 Prediksi Kelulusan Sekarang", type="primary", **STRETCH_KW
     )
 
-    kolom_wajib = list(getattr(model, "feature_names_in_", FITUR_TERPILIH_15))
-    template_df = buat_template_batch(kolom_wajib)
-    tpl_buffer = io.BytesIO()
-    template_df.to_csv(tpl_buffer, index=False)
+    if predict_clicked:
+        raw_input = {f: st.session_state[f"in_{f}"] for f in mode_data["raw_features"]}
+        df_in = pd.DataFrame([raw_input])
+        X_in = engineer_features(df_in, include_grades=include_grades)
 
-    t_col1, t_col2 = st.columns([2, 1])
-    with t_col1:
-        st.caption(f"CSV wajib memuat **{len(kolom_wajib)} kolom**: " + ", ".join(kolom_wajib))
-    with t_col2:
-        st.download_button(
-            "⬇️ Unduh Template CSV (Contoh)",
-            tpl_buffer.getvalue(),
-            file_name="template_prediksi_siswa.csv",
-            mime="text/csv",
-            use_container_width=True
+        prob_pass = float(mode_data["pipeline"].predict_proba(X_in)[0, 1])
+        prob_fail = 1.0 - prob_pass
+        thresh = float(mode_data["threshold"])
+        is_pass = prob_pass >= thresh
+
+        if prob_fail >= 0.55:
+            risk_level = "Tinggi"
+        elif prob_fail >= (1.0 - thresh):
+            risk_level = "Sedang–Tinggi"
+        elif prob_fail >= 0.30:
+            risk_level = "Sedang (Perlu Pantauan)"
+        else:
+            risk_level = "Rendah"
+
+        render_result_card(is_pass, risk_level, thresh, prob_pass, prob_fail)
+
+        render_section_title("💡", "Analisis Faktor & Rekomendasi Guru")
+        risks, strengths = analyze_student_factors(raw_input, include_grades)
+        if risks:
+            for item in risks:
+                st.markdown(f'<div class="risk-item">⚠️ {item}</div>', unsafe_allow_html=True)
+        if strengths:
+            for item in strengths:
+                st.markdown(f'<div class="good-item">✅ {item}</div>', unsafe_allow_html=True)
+
+        st.caption(
+            "Catatan etis: Prediksi AI berfungsi sebagai sistem peringatan dini untuk membantu pendampingan, "
+            "bukan penentu keputusan kelulusan akademik resmi."
         )
 
-    uploaded = st.file_uploader("Unggah CSV data siswa", type=["csv"])
+# ==============================================================================
+# TAB 2: ANALISIS DATA (EDA)
+# ==============================================================================
+with tab_eda:
+    if df_dataset is None:
+        st.warning("Dataset `dataset/student-mat.csv` tidak ditemukan.")
+    else:
+        ds = bundle["dataset_summary"]
+        render_kpi_grid(
+            [
+                ("Total Siswa", f"{ds['total_students']}", "UCI Student Performance", "blue"),
+                ("Siswa Lulus", f"{ds['pass_count']}", f"{ds['pass_rate']}% (G3 ≥ 10)", "green"),
+                ("Tidak Lulus", f"{ds['fail_count']}", f"{100 - ds['pass_rate']:.2f}% (G3 < 10)", "red"),
+                ("Rata-rata G3", f"{ds['avg_g3']}", "Skala nilai 0–20", "purple"),
+            ]
+        )
+
+        render_section_title("📈", "Tingkat Kelulusan Berdasarkan Fitur")
+        eda_options = [
+            "failures",
+            "studytime",
+            "schoolsup",
+            "goout",
+            "Walc",
+            "Medu",
+            "Fedu",
+            "famrel",
+            "romantic",
+            "activities",
+            "sex",
+        ]
+        selected_feat = st.selectbox(
+            "Pilih fitur yang ingin dilihat hubungannya dengan kelulusan:",
+            options=eda_options,
+            format_func=lambda f: f"{FEATURE_LABELS.get(f, f)} ({f})",
+        )
+
+        grouped = (
+            df_dataset.groupby(selected_feat, as_index=False)
+            .agg(
+                jumlah_siswa=("lulus_bin", "count"),
+                persen_lulus=("lulus_bin", lambda s: round(s.mean() * 100, 1)),
+            )
+        )
+        grouped[selected_feat] = grouped[selected_feat].astype(str)
+
+        bar_chart = style_altair_chart(
+            alt.Chart(grouped)
+            .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, color="#38bdf8")
+            .encode(
+                x=alt.X(f"{selected_feat}:N", title=FEATURE_LABELS.get(selected_feat, selected_feat)),
+                y=alt.Y("persen_lulus:Q", title="Tingkat Kelulusan (%)", scale=alt.Scale(domain=[0, 100])),
+                tooltip=[
+                    alt.Tooltip(f"{selected_feat}:N", title="Kategori"),
+                    alt.Tooltip("jumlah_siswa:Q", title="Jumlah Siswa"),
+                    alt.Tooltip("persen_lulus:Q", title="Kelulusan (%)"),
+                ],
+            )
+            .properties(height=290)
+        )
+        st.altair_chart(bar_chart, **STRETCH_KW)
+
+        render_section_title("🎯", "Sebaran Nilai Akhir (G3)")
+        g3_hist = style_altair_chart(
+            alt.Chart(df_dataset)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("G3:O", title="Nilai Akhir (G3)"),
+                y=alt.Y("count():Q", title="Jumlah Siswa"),
+                color=alt.Color(
+                    "status_lulus:N",
+                    scale=alt.Scale(domain=["Lulus", "Tidak Lulus"], range=["#10b981", "#f43f5e"]),
+                    title="Status",
+                ),
+                tooltip=["G3:O", "status_lulus:N", "count():Q"],
+            )
+            .properties(height=270)
+        )
+        st.altair_chart(g3_hist, **STRETCH_KW)
+
+        render_section_title("🔍", "Perbandingan Rata-rata Fitur Numerik (Lulus vs Tidak Lulus)")
+        num_summary = (
+            df_dataset.groupby("status_lulus")[
+                ["failures", "absences", "studytime", "goout", "Walc", "G1", "G2", "G3"]
+            ]
+            .mean()
+            .round(2)
+            .T
+        )
+        num_summary.index = [FEATURE_LABELS.get(i, i) for i in num_summary.index]
+        st.dataframe(num_summary, **STRETCH_KW)
+
+# ==============================================================================
+# TAB 3: EVALUASI MODEL (PERSPEKTIF AKADEMIS / DOSEN ML)
+# ==============================================================================
+with tab_eval:
+    render_section_title("⚖️", "Perbandingan Benchmark: Baseline vs Mode 1 vs Mode 2")
+    m_early = bundle["modes"]["early"]
+    m_mid = bundle["modes"]["midterm"]
+    base = m_early["baseline_metrics"]
+
+    comp_df = pd.DataFrame(
+        [
+            {
+                "Skenario": "Baseline (Tebak Lulus Terus)",
+                "Algoritma": "DummyClassifier",
+                "Akurasi Uji": f"{base['accuracy']*100:.2f}%",
+                "Macro F1": f"{base['macro_f1']*100:.2f}%",
+                "Recall Tidak Lulus": f"{base['recall_tidak_lulus']*100:.2f}%",
+                "ROC-AUC": "-",
+            },
+            {
+                "Skenario": "Mode 1: Deteksi Dini (Tanpa G1/G2)",
+                "Algoritma": m_early["best_model_name"],
+                "Akurasi Uji": f"{m_early['test_metrics']['accuracy']*100:.2f}%",
+                "Macro F1": f"{m_early['test_metrics']['macro_f1']*100:.2f}%",
+                "Recall Tidak Lulus": f"{m_early['test_metrics']['recall_tidak_lulus']*100:.2f}%",
+                "ROC-AUC": f"{m_early['test_metrics']['roc_auc']:.3f}",
+            },
+            {
+                "Skenario": "Mode 2: Tengah Semester (+ G1 & G2)",
+                "Algoritma": m_mid["best_model_name"],
+                "Akurasi Uji": f"{m_mid['test_metrics']['accuracy']*100:.2f}%",
+                "Macro F1": f"{m_mid['test_metrics']['macro_f1']*100:.2f}%",
+                "Recall Tidak Lulus": f"{m_mid['test_metrics']['recall_tidak_lulus']*100:.2f}%",
+                "ROC-AUC": f"{m_mid['test_metrics']['roc_auc']:.3f}",
+            },
+        ]
+    )
+    st.dataframe(comp_df, hide_index=True, **STRETCH_KW)
+
+    eval_mode = st.radio(
+        "Lihat detail evaluasi untuk:",
+        options=["early", "midterm"],
+        format_func=lambda k: bundle["modes"][k]["name"],
+        horizontal=True,
+        key="eval_mode_radio",
+    )
+    em = bundle["modes"][eval_mode]
+    etm = em["test_metrics"]
+    cm = em["confusion_matrix"]  # [[TN, FP], [FN, TP]]
+
+    render_kpi_grid(
+        [
+            ("Akurasi Uji", f"{etm['accuracy']*100:.1f}%", f"{em['n_test']} siswa uji", "blue"),
+            ("Macro F1-Score", f"{etm['macro_f1']*100:.1f}%", "Metrik seimbang 2 kelas", "purple"),
+            ("Recall Tidak Lulus", f"{etm['recall_tidak_lulus']*100:.1f}%", "Sensitivitas deteksi risiko", "amber"),
+            ("ROC-AUC", f"{etm['roc_auc']:.3f}", f"Threshold OOF: {em['threshold']:.2f}", "green"),
+        ]
+    )
+
+    render_section_title("🧩", "Confusion Matrix Data Uji (2×2)")
+    render_confusion_matrix(cm)
+
+    render_section_title("🏆", "Perbandingan 3 Kandidat Model (5-Fold Stratified CV)")
+    cv_df = pd.DataFrame(em["cv_results"])
+    cv_display = pd.DataFrame(
+        {
+            "Algoritma": cv_df["model"],
+            "CV Akurasi": (cv_df["cv_accuracy"] * 100).round(2).astype(str) + "%",
+            "CV Macro F1": (cv_df["cv_macro_f1"] * 100).round(2).astype(str) + "%",
+            "Std Macro F1": "±" + (cv_df["cv_macro_f1_std"] * 100).round(2).astype(str) + "%",
+        }
+    )
+    st.dataframe(cv_display, hide_index=True, **STRETCH_KW)
+
+    render_section_title("🌟", "Top 10 Kontribusi Fitur (Permutation Importance)")
+    imp_df = pd.DataFrame(em["feature_importance"]).head(10)
+    imp_df["label"] = imp_df["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
+
+    imp_chart = style_altair_chart(
+        alt.Chart(imp_df)
+        .mark_bar(cornerRadiusTopRight=6, cornerRadiusBottomRight=6, color="#38bdf8")
+        .encode(
+            x=alt.X("importance_pct:Q", title="Kontribusi Relatif (%)"),
+            y=alt.Y("label:N", sort="-x", title=None),
+            tooltip=[
+                alt.Tooltip("label:N", title="Fitur"),
+                alt.Tooltip("importance_pct:Q", title="Kontribusi (%)"),
+            ],
+        )
+        .properties(height=310)
+    )
+    st.altair_chart(imp_chart, **STRETCH_KW)
+
+    with st.expander("📖 Metodologi Ilmiah V2 (Anti Data Leakage & Imbalance)"):
+        st.markdown(
+            """
+1. **Pemisahan Skenario Anti Data Leakage:** Nilai `G1` dan `G2` dipisahkan dari Mode 1 (*Deteksi Dini*) agar model awal semester benar-benar belajar dari profil & perilaku siswa tanpa mengintip nilai rapor. Mode 2 disediakan terpisah untuk skenario monitoring tengah semester.
+2. **Penanganan Class Imbalance:** Karena 67% siswa Lulus dan 33% Tidak Lulus, seluruh kandidat model dilatih menggunakan `class_weight="balanced"` dan diseleksi berdasarkan **Macro F1-Score** (bukan akurasi mentah).
+3. **Out-of-Fold Threshold Tuning:** Ambang batas probabilitas dioptimasi hanya menggunakan prediksi *cross-validation* pada data latih (`X_train`) agar evaluasi pada 20% data uji tetap 100% objektif.
+4. **Feature Engineering:** Menambahkan fitur rasio & komposit (`parent_edu`, `social_index`, `absence_per_study`, `has_failure`, serta `avg_grade` & `grade_trend` pada Mode 2).
+"""
+        )
+
+# ==============================================================================
+# TAB 4: PREDIKSI BATCH (CSV)
+# ==============================================================================
+with tab_batch:
+    batch_mode = st.radio(
+        "Pilih Mode untuk Prediksi Massal:",
+        options=["early", "midterm"],
+        format_func=lambda k: bundle["modes"][k]["name"],
+        horizontal=True,
+        key="batch_mode_radio",
+    )
+    bm = bundle["modes"][batch_mode]
+    required_cols = bm["raw_features"]
+
+    st.caption(
+        f"Kolom wajib ({len(required_cols)} kolom): `{', '.join(required_cols)}`  \n"
+        "Sistem otomatis mendukung pemisah koma (`,`) maupun titik koma (`;`)."
+    )
+
+    # Tombol unduh template CSV siap pakai
+    if df_dataset is not None:
+        sample_csv = df_dataset[required_cols].head(15).to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇️ Unduh Contoh Template CSV (15 Siswa)",
+            data=sample_csv,
+            file_name=f"template_batch_{batch_mode}.csv",
+            mime="text/csv",
+            **STRETCH_KW,
+        )
+
+    uploaded = st.file_uploader("Unggah file CSV data siswa", type=["csv"])
 
     if uploaded is not None:
         try:
-            batch_df, pemisah = baca_csv_fleksibel(uploaded.getvalue())
-
-            if batch_df.empty:
-                st.warning("File CSV tidak memiliki baris data siswa untuk diprediksi.")
+            df_up = read_uploaded_csv(uploaded)
+            missing = [c for c in required_cols if c not in df_up.columns]
+            if missing:
+                st.error(
+                    f"Kolom wajib berikut tidak ditemukan di CSV: **{', '.join(missing)}**"
+                )
+            elif len(df_up) == 0:
+                st.warning("File CSV kosong (0 baris data).")
             else:
-                missing = [c for c in kolom_wajib if c not in batch_df.columns]
-                if missing:
-                    st.error(
-                        f"Kolom yang belum ada di CSV ({len(missing)} kolom): {', '.join(missing)}. "
-                        "Gunakan tombol Unduh Template CSV di atas sebagai acuan."
-                    )
-                else:
-                    X_batch, peringatan = bersihkan_dan_validasi_batch(batch_df, kolom_wajib)
+                X_batch = engineer_features(
+                    df_up[required_cols], include_grades=bm["include_grades"]
+                )
+                probas = bm["pipeline"].predict_proba(X_batch)[:, 1]
+                thresh = float(bm["threshold"])
+                preds = (probas >= thresh).astype(int)
 
-                    label_sep = "titik koma (;)" if pemisah == ";" else "koma (,)"
-                    st.caption(
-                        f"File terbaca dengan pemisah **{label_sep}** • "
-                        f"Total **{len(batch_df)} baris** siap diprediksi."
-                    )
+                result_df = df_up.copy()
+                result_df["Peluang_Lulus_%"] = np.round(probas * 100, 1)
+                result_df["Risiko_Tidak_Lulus_%"] = np.round((1.0 - probas) * 100, 1)
+                result_df["Prediksi_Status"] = np.where(
+                    preds == 1, "Lulus", "Berisiko Tidak Lulus"
+                )
 
-                    if peringatan:
-                        with st.expander(f"⚠️ Catatan Validasi Data ({len(peringatan)} temuan)", expanded=True):
-                            for pesan in peringatan:
-                                st.markdown(f"- {pesan}")
+                n_total = len(result_df)
+                n_pass = int((preds == 1).sum())
+                n_fail = int((preds == 0).sum())
+                pct_fail = (n_fail / n_total * 100) if n_total > 0 else 0.0
 
-                    preds = model.predict(X_batch)
-                    idx_lulus = list(model.classes_).index(1) if hasattr(model, "classes_") else 1
-                    probs = model.predict_proba(X_batch)[:, idx_lulus]
+                render_kpi_grid(
+                    [
+                        ("Total Diproses", f"{n_total}", "Baris siswa", "blue"),
+                        ("Diprediksi Lulus", f"{n_pass}", f"{100 - pct_fail:.1f}%", "green"),
+                        ("Berisiko Tidak Lulus", f"{n_fail}", f"{pct_fail:.1f}%", "red"),
+                        ("Mode Aktif", bm["short_name"], bm["best_model_name"], "purple"),
+                    ]
+                )
 
-                    hasil = batch_df.copy()
-                    hasil["Prediksi"] = ["Lulus" if p == 1 else "Tidak Lulus" for p in preds]
-                    hasil["Peluang Lulus"] = [f"{p:.1%}" for p in probs]
+                only_risk = st.checkbox("Tampilkan hanya siswa Berisiko Tidak Lulus")
+                view_df = (
+                    result_df[result_df["Prediksi_Status"] == "Berisiko Tidak Lulus"]
+                    if only_risk
+                    else result_df
+                )
+                st.dataframe(view_df, **STRETCH_KW)
 
-                    st.markdown("## 📊 Hasil Prediksi")
-
-                    n_total = len(hasil)
-                    n_lulus = int((preds == 1).sum())
-                    n_tidak_lulus = n_total - n_lulus
-
-                    col1, col2, col3 = st.columns(3)
-                    with col1:
-                        st.metric("Jumlah Siswa", f"{n_total} siswa")
-                    with col2:
-                        st.metric("Prediksi Lulus", f"{n_lulus} ({n_lulus / n_total:.0%})")
-                    with col3:
-                        st.metric("Prediksi Tidak Lulus", f"{n_tidak_lulus} ({n_tidak_lulus / n_total:.0%})")
-
-                    st.dataframe(hasil, use_container_width=True, hide_index=True)
-
-                    buffer = io.BytesIO()
-                    hasil.to_csv(buffer, index=False)
-                    st.download_button(
-                        "⬇️ Unduh Hasil Prediksi (CSV)",
-                        buffer.getvalue(),
-                        file_name="hasil_prediksi.csv",
-                        mime="text/csv"
-                    )
+                out_csv = result_df.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    "📥 Unduh Hasil Prediksi (.csv)",
+                    data=out_csv,
+                    file_name=f"hasil_prediksi_{batch_mode}.csv",
+                    mime="text/csv",
+                    type="primary",
+                    **STRETCH_KW,
+                )
         except Exception as e:
-            st.error(f"Gagal memproses CSV: {e}")
-
-# =========================
-# FOOTER
-# =========================
-st.markdown("---")
-st.caption(
-    "AI Prediksi Kelulusan Siswa | Proyek pembelajaran "
-    "Machine Learning dan Streamlit"
-)
+            st.error(f"Terjadi kendala saat memproses file CSV: {e}")

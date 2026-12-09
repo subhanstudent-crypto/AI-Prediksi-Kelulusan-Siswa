@@ -1,0 +1,418 @@
+{
+  "version": "2.0",
+  "dataset_summary": {
+    "total_students": 395,
+    "pass_count": 265,
+    "fail_count": 130,
+    "pass_rate": 67.09,
+    "avg_g3": 10.42
+  },
+  "modes": {
+    "early": {
+      "key": "early",
+      "name": "Deteksi Dini (Awal Semester)",
+      "short_name": "Deteksi Dini",
+      "description": "Memprediksi risiko kelulusan sebelum nilai ujian keluar (15 fitur perilaku & latar belakang + 4 fitur rekayasa, bebas data leakage).",
+      "include_grades": false,
+      "raw_features": [
+        "failures",
+        "absences",
+        "studytime",
+        "schoolsup",
+        "age",
+        "health",
+        "sex",
+        "goout",
+        "Walc",
+        "freetime",
+        "romantic",
+        "activities",
+        "Medu",
+        "Fedu",
+        "famrel"
+      ],
+      "all_features": [
+        "failures",
+        "absences",
+        "studytime",
+        "schoolsup",
+        "age",
+        "health",
+        "sex",
+        "goout",
+        "Walc",
+        "freetime",
+        "romantic",
+        "activities",
+        "Medu",
+        "Fedu",
+        "famrel",
+        "parent_edu",
+        "social_index",
+        "absence_per_study",
+        "has_failure"
+      ],
+      "best_model_name": "RandomForest",
+      "best_params": {
+        "max_depth": 6,
+        "min_samples_leaf": 2,
+        "n_estimators": 250
+      },
+      "threshold": 0.46,
+      "cv_results": [
+        {
+          "model": "RandomForest",
+          "cv_accuracy": 0.7058,
+          "cv_macro_f1": 0.6628,
+          "cv_macro_f1_std": 0.0552,
+          "best_params": {
+            "max_depth": 6,
+            "min_samples_leaf": 2,
+            "n_estimators": 250
+          }
+        },
+        {
+          "model": "LogisticRegression",
+          "cv_accuracy": 0.6962,
+          "cv_macro_f1": 0.6606,
+          "cv_macro_f1_std": 0.0373,
+          "best_params": {
+            "C": 0.1
+          }
+        },
+        {
+          "model": "HistGradientBoosting",
+          "cv_accuracy": 0.6741,
+          "cv_macro_f1": 0.6356,
+          "cv_macro_f1_std": 0.045,
+          "best_params": {
+            "learning_rate": 0.05,
+            "max_depth": 3,
+            "max_iter": 100
+          }
+        }
+      ],
+      "baseline_metrics": {
+        "accuracy": 0.6708860759493671,
+        "macro_f1": 0.4015151515151515,
+        "recall_tidak_lulus": 0.0,
+        "recall_lulus": 1.0
+      },
+      "test_metrics": {
+        "accuracy": 0.6835443037974683,
+        "macro_f1": 0.6302190601011046,
+        "roc_auc": 0.6676342525399129,
+        "precision_tidak_lulus": 0.5217391304347826,
+        "recall_tidak_lulus": 0.46153846153846156,
+        "f1_tidak_lulus": 0.4897959183673469,
+        "precision_lulus": 0.75,
+        "recall_lulus": 0.7924528301886793,
+        "f1_lulus": 0.7706422018348624
+      },
+      "confusion_matrix": [
+        [
+          12,
+          14
+        ],
+        [
+          11,
+          42
+        ]
+      ],
+      "feature_importance": [
+        {
+          "feature": "absence_per_study",
+          "importance_pct": 9.93
+        },
+        {
+          "feature": "schoolsup",
+          "importance_pct": 8.33
+        },
+        {
+          "feature": "absences",
+          "importance_pct": 8.3
+        },
+        {
+          "feature": "social_index",
+          "importance_pct": 7.32
+        },
+        {
+          "feature": "goout",
+          "importance_pct": 7.09
+        },
+        {
+          "feature": "failures",
+          "importance_pct": 6.25
+        },
+        {
+          "feature": "freetime",
+          "importance_pct": 6.1
+        },
+        {
+          "feature": "age",
+          "importance_pct": 6.03
+        },
+        {
+          "feature": "health",
+          "importance_pct": 5.16
+        },
+        {
+          "feature": "parent_edu",
+          "importance_pct": 4.58
+        },
+        {
+          "feature": "Fedu",
+          "importance_pct": 4.52
+        },
+        {
+          "feature": "Medu",
+          "importance_pct": 4.37
+        },
+        {
+          "feature": "Walc",
+          "importance_pct": 3.75
+        },
+        {
+          "feature": "famrel",
+          "importance_pct": 3.54
+        },
+        {
+          "feature": "activities",
+          "importance_pct": 3.46
+        },
+        {
+          "feature": "sex",
+          "importance_pct": 3.32
+        },
+        {
+          "feature": "romantic",
+          "importance_pct": 3.22
+        },
+        {
+          "feature": "has_failure",
+          "importance_pct": 3.15
+        },
+        {
+          "feature": "studytime",
+          "importance_pct": 1.58
+        }
+      ],
+      "n_train": 316,
+      "n_test": 79
+    },
+    "midterm": {
+      "key": "midterm",
+      "name": "Monitoring Tengah Semester (+ G1 & G2)",
+      "short_name": "Tengah Semester",
+      "description": "Memprediksi kelulusan akhir setelah nilai ujian periode 1 (G1) dan periode 2 (G2) tersedia untuk intervensi menjelang ujian akhir.",
+      "include_grades": true,
+      "raw_features": [
+        "failures",
+        "absences",
+        "studytime",
+        "schoolsup",
+        "age",
+        "health",
+        "sex",
+        "goout",
+        "Walc",
+        "freetime",
+        "romantic",
+        "activities",
+        "Medu",
+        "Fedu",
+        "famrel",
+        "G1",
+        "G2"
+      ],
+      "all_features": [
+        "failures",
+        "absences",
+        "studytime",
+        "schoolsup",
+        "age",
+        "health",
+        "sex",
+        "goout",
+        "Walc",
+        "freetime",
+        "romantic",
+        "activities",
+        "Medu",
+        "Fedu",
+        "famrel",
+        "G1",
+        "G2",
+        "parent_edu",
+        "social_index",
+        "absence_per_study",
+        "has_failure",
+        "avg_grade",
+        "grade_trend"
+      ],
+      "best_model_name": "RandomForest",
+      "best_params": {
+        "max_depth": 4,
+        "min_samples_leaf": 2,
+        "n_estimators": 150
+      },
+      "threshold": 0.35,
+      "cv_results": [
+        {
+          "model": "RandomForest",
+          "cv_accuracy": 0.924,
+          "cv_macro_f1": 0.9167,
+          "cv_macro_f1_std": 0.0323,
+          "best_params": {
+            "max_depth": 4,
+            "min_samples_leaf": 2,
+            "n_estimators": 150
+          }
+        },
+        {
+          "model": "HistGradientBoosting",
+          "cv_accuracy": 0.9209,
+          "cv_macro_f1": 0.9119,
+          "cv_macro_f1_std": 0.0088,
+          "best_params": {
+            "learning_rate": 0.05,
+            "max_depth": 5,
+            "max_iter": 100
+          }
+        },
+        {
+          "model": "LogisticRegression",
+          "cv_accuracy": 0.9145,
+          "cv_macro_f1": 0.9061,
+          "cv_macro_f1_std": 0.0301,
+          "best_params": {
+            "C": 2.0
+          }
+        }
+      ],
+      "baseline_metrics": {
+        "accuracy": 0.6708860759493671,
+        "macro_f1": 0.4015151515151515,
+        "recall_tidak_lulus": 0.0,
+        "recall_lulus": 1.0
+      },
+      "test_metrics": {
+        "accuracy": 0.8734177215189873,
+        "macro_f1": 0.8637931034482759,
+        "roc_auc": 0.941944847605225,
+        "precision_tidak_lulus": 0.75,
+        "recall_tidak_lulus": 0.9230769230769231,
+        "f1_tidak_lulus": 0.8275862068965517,
+        "precision_lulus": 0.9574468085106383,
+        "recall_lulus": 0.8490566037735849,
+        "f1_lulus": 0.9
+      },
+      "confusion_matrix": [
+        [
+          24,
+          2
+        ],
+        [
+          8,
+          45
+        ]
+      ],
+      "feature_importance": [
+        {
+          "feature": "G2",
+          "importance_pct": 60.34
+        },
+        {
+          "feature": "grade_trend",
+          "importance_pct": 9.25
+        },
+        {
+          "feature": "G1",
+          "importance_pct": 7.76
+        },
+        {
+          "feature": "schoolsup",
+          "importance_pct": 6.65
+        },
+        {
+          "feature": "failures",
+          "importance_pct": 5.99
+        },
+        {
+          "feature": "has_failure",
+          "importance_pct": 4.13
+        },
+        {
+          "feature": "absences",
+          "importance_pct": 3.8
+        },
+        {
+          "feature": "absence_per_study",
+          "importance_pct": 2.09
+        },
+        {
+          "feature": "studytime",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "age",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "health",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "sex",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "goout",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "Walc",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "freetime",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "romantic",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "activities",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "Medu",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "Fedu",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "famrel",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "parent_edu",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "social_index",
+          "importance_pct": 0.0
+        },
+        {
+          "feature": "avg_grade",
+          "importance_pct": 0.0
+        }
+      ],
+      "n_train": 316,
+      "n_test": 79
+    }
+  }
+}
