@@ -37,12 +37,13 @@ Aplikasi Streamlit (`app.py`) dirancang *mobile-friendly* dengan navigasi **4 ta
 ### 3. Halaman Evaluasi Model & Benchmark V2
 ![Benchmark dan Confusion Matrix](screenshots/05_evaluasi_benchmark.png)
 ![Cross-Validation dan Feature Importance](screenshots/06_evaluasi_cv_fitur.png)
+(screenshot/07_evaluasi_cv.png)
 
 ### 4. Halaman Prediksi Batch (CSV)
-![Prediksi Massal CSV](screenshots/07_batch_csv.png)
+![Prediksi Massal CSV](screenshots/08_batch_csv.png)
 
 ### 5. Tampilan Responsif Mobile
-![Tampilan Mobile](screenshots/08_tampilan_mobile.png)
+![Tampilan Mobile](screenshots/09_tampilan_mobile.jpeg)
 
 <!-- Opsional: Hapus tanda komentar di bawah jika kamu menambahkan screenshot tema kebalikan
 ### 6. Tema Adaptif (Light & Dark Mode)
